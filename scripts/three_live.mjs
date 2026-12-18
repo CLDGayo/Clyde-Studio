@@ -1,6 +1,7 @@
 // Live Three.js preview. Serves the newest exported GLB under a folder (or one GLB) on
 // 127.0.0.1 and reloads every open page whenever a complete new export lands.
 // Usage: node three_live.mjs TARGET [--port 5174] [--fps 24]
+// The page also checks each load for glitches, and window.__look() renders the contact sheet three_look.mjs saves.
 import {createServer} from 'node:http';
 import {existsSync, readFileSync, readdirSync, statSync, watch} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -57,7 +58,7 @@ function refresh() {
     for (const res of clients) res.write(msg);
     console.log(`[live] v${current.version} ${relative(folder, path)} ${(bytes.length / 1e6).toFixed(1)} MB`);
 }
-const info = () => current && {file: relative(folder, current.path), version: current.version, at: current.at, fps};
+const info = () => current && {file: relative(folder, current.path), root: folder, version: current.version, at: current.at, fps};
 let timer;
 watch(folder, {recursive: true}, (_, name) => {
     if (name && !String(name).endsWith('.glb')) return;
@@ -165,6 +166,11 @@ box.material.depthTest = false; box.visible = false; helpers.add(grid, box);
 let scene = null, model = null, mixer = null, clip = null, action = null, cams = [], authored = [];
 let playing = false, frame = 0, fps = 24, placed = false, want = 0, mode = 'clay', auto = true, stage = 1, level = null;
 const live = window.__live = {};
+let caught = new Set(), lastParts = null, lastFile = null;  // console warnings since the last load; part boxes of the previous load
+for (const k of ['warn', 'error']) {
+    const f = console[k];
+    console[k] = (...a) => { if (caught.size < 20) caught.add(a.join(' ').slice(0, 240)); f.apply(console, a); };
+}
 const ICON = '<svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 2 18.5 17H1.5Z M10 7.5 14 14.5H6Z" fill="none" stroke="#3fc1c9" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 
 function dispose(root) {
@@ -177,6 +183,33 @@ function dispose(root) {
         }
     });
 }
+// World box of a mesh. An instanced mesh's box covers all its instances, not the one shared shape.
+const _m = new THREE.Matrix4(), _b = new THREE.Box3();
+function worldBox(o, b) {
+    if (o.isInstancedMesh) {  // finite, visible instances only: a zero-scale instance exports with a NaN rotation
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        b.makeEmpty();
+        for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, _m);
+            if (_m.elements.every(Number.isFinite) && Math.abs(_m.determinant()) > 1e-12) b.union(_b.copy(o.geometry.boundingBox).applyMatrix4(_m));
+        }
+        return b.isEmpty() ? b : b.applyMatrix4(o.matrixWorld);
+    }
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    return b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+}
+// Box of what is actually visible under some objects: no switched-off meshes, no NaN, instanced boxes from good instances.
+function visibleBox(list) {
+    const b = new THREE.Box3(), t = new THREE.Box3();
+    for (const p of list) {
+        p.updateWorldMatrix(true, true);
+        p.traverse(m => {
+            if (!m.isMesh || Math.abs(m.matrixWorld.determinant()) <= 1e-12 || worldBox(m, t).isEmpty()) return;
+            if ([t.min.x, t.min.y, t.min.z, t.max.x, t.max.y, t.max.z].every(Number.isFinite)) b.union(t);
+        });
+    }
+    return b.isEmpty() ? null : b;
+}
 // Robust extent: median of mesh centres and 90th-percentile reach. With a camera, "set" keeps what lies within
 // its far range (Kreelux parks off-set story blocks 6 km away, beyond it) and "view" keeps what it frames.
 function extent(root, cam) {
@@ -184,8 +217,7 @@ function extent(root, cam) {
     const pts = [], b = new THREE.Box3(), v = new THREE.Vector3();
     root.traverse(o => {
         if (!o.isMesh || Math.abs(o.matrixWorld.determinant()) < 1e-12) return;
-        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-        b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        if (worldBox(o, b).isEmpty() || !finite(b)) return;
         pts.push({c: b.getCenter(new THREE.Vector3()), r: b.getSize(v).length() / 2, y: b.min.y});
     });
     const sum = list => {
@@ -283,9 +315,8 @@ function row(text, members, open, kind) {
     return d;
 }
 function focus(members, el) {
-    const b = new THREE.Box3();
-    for (const m of members) b.expandByObject(m);
-    if (b.isEmpty()) return;
+    const b = visibleBox(members);
+    if (!b) return;
     for (const r of document.querySelectorAll('.row')) r.classList.toggle('sel', r === el);
     box.box.copy(b); box.visible = true;
     const c = b.getCenter(new THREE.Vector3()), r = Math.max(b.getSize(new THREE.Vector3()).length() / 2, .05);
@@ -322,9 +353,257 @@ function gizmo(cam) {
     $('gizmo').innerHTML = s;
 }
 
+// Glitch checks: what a code mistake leaves in the export, before anyone has to spot it by eye.
+const nm = o => (o.parent && o.parent !== model && o.parent.name ? o.parent.name + '/' : '') + (o.name || o.type);
+const finite = b => [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].every(Number.isFinite);
+const own = o => o.userData.name || o.name;  // the name the code gave it, before GLTFLoader cleans and numbers it
+const leaf = k => k.slice(k.lastIndexOf('/') + 1).replace(/#\\d+$/, '');
+function checks() {
+    const out = [], seen = new Map(), b = new THREE.Box3(), v3 = new THREE.Vector3(), m4 = new THREE.Matrix4();
+    model.updateMatrixWorld(true);
+    // Blocks parked off-set (beyond every camera's range) may overlap each other unseen: only doubles a camera can reach count.
+    const eyes = cams.map(c => [c.getWorldPosition(new THREE.Vector3()), c.far]);
+    const reachable = p => !eyes.length || eyes.some(([e, far]) => e.distanceTo(p) <= far);
+    model.traverse(o => {
+        if (!o.isMesh) return;
+        if (!o.matrixWorld.elements.every(Number.isFinite)) return out.push('non-finite transform (NaN): ' + nm(o));
+        const g = o.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        if (!finite(g.boundingBox)) return out.push('empty or non-finite geometry: ' + nm(o));
+        for (const m of [].concat(o.material || []))
+            for (const [slot, t] of Object.entries(m)) if (t?.isTexture && !(t.image?.width > 0)) out.push('empty texture in ' + slot + ': ' + nm(o));
+        if (o.isInstancedMesh) {  // a slot written twice, or left unfilled (identity, at the origin), stacks copies
+            const keys = new Set();
+            let twice = 0, nan = 0;
+            for (let i = 0; i < o.count; i++) {
+                o.getMatrixAt(i, m4);
+                if (!m4.elements.every(Number.isFinite)) { nan++; continue; }
+                if (Math.abs(m4.determinant()) < 1e-12) continue;  // switched off
+                const k = m4.elements.map(x => x.toFixed(3)).join();
+                if (keys.has(k)) twice++; else keys.add(k);
+            }
+            if (twice) out.push('doubled instances, same place: ' + nm(o) + ' (' + twice + ' of ' + o.count + ')');
+            if (nan) out.push('NaN transform in ' + nan + ' of ' + o.count + ' instances: ' + nm(o) + ' (a zero-scale instance exports with a NaN rotation; scale it to 1e-4 or leave it out)');
+        }
+        if (Math.abs(o.matrixWorld.determinant()) < 1e-12) return;  // switched off by scale
+        if (worldBox(o, b).isEmpty()) return;  // every instance switched off
+        if (!finite(b)) return out.push('non-finite transform: ' + nm(o));
+        if (b.getSize(v3).length() < 1e-3 || !reachable(b.getCenter(v3))) return;  // shrunk out of sight, or parked
+        const ix = g.index, tri = ix ? [ix.count, ix.getX(0), ix.getX(1), ix.getX(2), ix.getX(ix.count - 1), ix.getX(ix.count >> 1)] : [];
+        const k = g.attributes.position.count + '|' + tri + '|' + (o.isInstancedMesh ? o.count : '') + '|' + [b.min, b.max].map(v => v.toArray().map(x => x.toFixed(3))).join('|');
+        if (seen.has(k)) out.push('doubled mesh, same shape in the same place: ' + nm(o) + ' and ' + nm(seen.get(k)));
+        else seen.set(k, o);
+    });
+    for (const w of caught) out.push('console: ' + w);
+    return out.length > 200 ? [...out.slice(0, 200), '… and ' + (out.length - 200) + ' more'] : out;
+}
+// Parts the code named, with something visible: world-box centre and size in metres. Keys are paths of the code's own
+// names, so an addition elsewhere does not renumber them; identical siblings get #2, #3 in file order.
+function summary() {
+    const out = {}, used = new Set(), r = v => v.toArray().map(x => +x.toFixed(3));
+    model.updateMatrixWorld(true);
+    const walk = (o, parent) => {
+        const named = o !== model && !o.isBone && !!o.userData.name;
+        let key = parent;
+        if (named) {
+            const base = (parent ? parent + '/' : '') + o.userData.name;
+            key = base;
+            for (let i = 2; used.has(key); i++) key = base + '#' + i;
+            used.add(key);
+        }
+        const b = new THREE.Box3();
+        if (o.isMesh && Math.abs(o.matrixWorld.determinant()) > 1e-12 && !finite(worldBox(o, b))) b.makeEmpty();
+        for (const c of o.children) b.union(walk(c, key));
+        if (named && !b.isEmpty()) out[key] = {c: r(b.getCenter(new THREE.Vector3())), s: r(b.getSize(new THREE.Vector3())), p: parent, n: o.name};
+        return b;
+    };
+    walk(model, '');
+    return out;
+}
+// Parts are compared at frame 1, whatever frame is being looked at, so a pose never reads as a move.
+function atStart(fn) {
+    if (!clip) return fn();
+    const t = mixer.time;
+    action.paused = false; mixer.setTime(0);
+    const v = fn();
+    action.paused = false; mixer.setTime(t);
+    return v;
+}
+// What changed since the previous export of the same file. Identical siblings (Window, Window#2…) pair by nearest
+// centre, so adding one does not read as the others moving. A group is listed as moved only when it moved whole;
+// otherwise the parts inside it that changed are listed.
+function diff(prev, now, radius) {
+    if (!prev) return null;
+    const tol = Math.max(.02, radius * .005), pair = new Map(), groups = new Map();
+    for (const [side, list] of [[0, prev], [1, now]])
+        for (const k in list) {
+            const g = k.replace(/#\\d+/g, '');
+            if (!groups.has(g)) groups.set(g, [[], []]);
+            groups.get(g)[side].push(k);
+        }
+    // Parents pair first. A child is compared both in place and after taking away its nearest paired ancestor's shift,
+    // so identical parts that moved with their group pair with themselves, and so do parts whose group only grew.
+    const carry = n => {
+        for (let a = now[n].p; a; a = now[a]?.p) if (pair.has(a)) return now[a].c.map((v, i) => v - prev[pair.get(a)].c[i]);
+        return [0, 0, 0];
+    };
+    const gap = (n, q, t) => Math.hypot(...now[n].c.map((v, i) => v - t[i] - prev[q].c[i]));
+    const depth = g => g.split('/').length;
+    for (const [P, N] of [...groups.entries()].sort((a, b) => depth(a[0]) - depth(b[0])).map(e => e[1])) {
+        if (P.length * N.length > 250000) { for (const n of N) if (n in prev) pair.set(n, n); continue; }  // ponytail: nearest pairing is quadratic; huge groups pair by key
+        const cand = [];
+        for (const n of N) { const t = carry(n); for (const q of P) cand.push([Math.min(gap(n, q, t), gap(n, q, [0, 0, 0])), n, q]); }
+        cand.sort((a, b) => a[0] - b[0]);
+        const taken = new Set();
+        for (const [, n, q] of cand) if (!pair.has(n) && !taken.has(q)) { pair.set(n, q); taken.add(q); }
+    }
+    const d = {added: [], removed: [], moved: [], resized: [], by: {}, was: {}}, back = new Set(pair.values());
+    const shift = n => now[n].c.map((v, i) => v - prev[pair.get(n)].c[i]);
+    const kids = {}, pkids = {};
+    for (const n in now) (kids[now[n].p] ??= []).push(n);
+    for (const q in prev) (pkids[prev[q].p] ??= []).push(q);
+    for (const n in now) {
+        if (!pair.has(n)) { d.added.push(n); continue; }
+        const q = pair.get(n), by = Math.hypot(...shift(n));
+        if (by > tol) { d.moved.push(n); d.by[n] = by; }
+        else if (now[n].s.some((v, i) => Math.abs(v - prev[q].s[i]) > tol)) { d.resized.push(n); d.was[n] = prev[q].s; }
+    }
+    for (const q in prev) if (!back.has(q)) d.removed.push(q);
+    const added = new Set(d.added), removed = new Set(d.removed), moved = new Set(d.moved), resized = new Set(d.resized);
+    const same = (a, b) => { const x = shift(a), y = shift(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) <= tol; };
+    const sized = n => now[n].s.every((v, i) => Math.abs(v - prev[pair.get(n)].s[i]) <= tol);
+    const whole = n => (kids[n] || []).every(k => pair.has(k) && same(k, n) && sized(k)) && (pkids[pair.get(n)] || []).every(q => back.has(q));
+    const touched = n => (kids[n] || []).some(k => added.has(k) || moved.has(k) || resized.has(k)) || (pkids[pair.get(n)] || []).some(q => removed.has(q));
+    d.added = d.added.filter(n => !added.has(now[n].p));
+    d.removed = d.removed.filter(q => !removed.has(prev[q].p));
+    d.moved = d.moved.filter(n => {
+        const p = now[n].p;
+        if (moved.has(p) && whole(p) && same(n, p)) return false;  // carried by its group
+        return !(kids[n] || []).length || whole(n);                  // a group's own move only when it moved whole
+    });
+    d.resized = d.resized.filter(n => !touched(n));
+    return d;
+}
+function brief(d, now) {
+    if (!d) return 'nothing to compare (first look at this file)';
+    const dims = s => s.map(v => v < 10 ? v.toFixed(2) : v.toFixed(0)).join('×') + ' m';
+    const list = (k, f) => d[k].length ? d[k].length + ' ' + k + ' (' + d[k].slice(0, 8).map(f).join(', ') + (d[k].length > 8 ? ', …' : '') + ')' : '';
+    return [list('added', n => leaf(n) + ' ' + dims(now[n].s)), list('removed', leaf), list('moved', n => leaf(n) + ' ' + d.by[n].toFixed(2) + ' m'),
+        list('resized', n => leaf(n) + ' ' + dims(d.was[n]) + ' → ' + dims(now[n].s))].filter(Boolean).join('; ') || 'no part changed';
+}
+// The agent's eyes: one labelled sheet. Top row: the new or changed parts alone in CLAY, from four sides.
+// Bottom row: the same parts in place, through the shot cameras that see them (or wide views), in the stage's own view.
+window.__look = (o = {}) => {
+    if (!scene) throw Error($('err').textContent || 'No model loaded yet');
+    const W = 360, H = 640, TOP = 46, sheet = document.createElement('canvas'), ctx = sheet.getContext('2d');
+    sheet.width = W * 4; sheet.height = TOP + H * 2;
+    const saved = {mode, frame, playing, pr: renderer.getPixelRatio()};
+    if (clip && o.frame) {
+        const last = +$('scrub').max;
+        frame = Math.max(0, Math.min(last, o.frame - 1)); playing = false;
+        action.paused = false; mixer.setTime(frame >= last ? clip.duration : Math.fround(frame / fps));
+    }
+    const now = atStart(summary), set = extent(model, cams[0]).set, d = diff(o.prev, now, set.r);
+    const missing = [], asked = o.focus || [];
+    const named = (list, n) => list.filter(x => x !== model && (x.name === n || x.userData.name === n));
+    const all = [];
+    model.traverse(x => all.push(x));
+    let picked = [];
+    for (const n of asked) {
+        const hit = named(all, n);
+        const vis = hit.filter(x => visibleBox([x]));  // switched off at this frame, or only lights and cameras: nothing to look at
+        if (vis.length) picked.push(...vis);
+        else missing.push(hit.length ? n + ' (nothing visible)' : n);
+    }
+    if (!asked.length && d) picked = [...d.added, ...d.moved, ...d.resized].map(k => model.getObjectByName(now[k].n)).filter(Boolean);
+    const inside = (a, p) => { for (let x = p.parent; x; x = x.parent) if (x === a) return true; return false; };
+    picked = [...new Set(picked)].filter(p => !picked.some(a => a !== p && inside(a, p)));
+    const names = picked.map(own);
+    const boxOf = list => {
+        const b = visibleBox(list);
+        return !b ? null : {c: b.getCenter(new THREE.Vector3()), r: Math.max(b.getSize(new THREE.Vector3()).length() / 2, .05)};
+    };
+    const F = boxOf(picked) || set, alone = F !== set;
+    const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * W / H);
+    const orbitCam = (E, [x, y, z], k = 1) => {
+        const c = new THREE.PerspectiveCamera(50, W / H, .005, 1), dir = new THREE.Vector3(x, y, z).normalize(), dist = E.r / Math.sin(half) * 1.1 * k;
+        c.position.copy(E.c).addScaledVector(dir, dist);
+        if (!x && !z) c.up.set(0, 0, -1);
+        c.lookAt(E.c); c.near = Math.max(dist - E.r * 1.05, dist / 1000, .005); c.far = dist + set.r * 4; c.updateProjectionMatrix();
+        return c;
+    };
+    const tag = (text, x, y, w) => {
+        ctx.font = '600 15px system-ui,sans-serif';
+        ctx.fillStyle = '#0b1628cc'; ctx.fillRect(x, y, Math.min(w, ctx.measureText(text).width + 16), 26);
+        ctx.fillStyle = '#fff'; ctx.fillText(text, x + 8, y + 18);
+    };
+    renderer.setPixelRatio(1); renderer.setSize(W, H);
+    const shoot = (cam, text, i, withGrid) => {
+        const x = (i % 4) * W, y = TOP + Math.floor(i / 4) * H;
+        renderer.shadowMap.needsUpdate = true;
+        renderer.clear(); renderer.render(scene, cam);
+        if (withGrid) renderer.render(helpers, cam);
+        ctx.drawImage(renderer.domElement, x, y, W, H);
+        tag(text, x + 6, y + 6, W - 12);
+    };
+    const hidden = [];
+    if (alone) {
+        const keep = new Set(picked), kept = m => { for (let a = m; a; a = a.parent) if (keep.has(a)) return true; return false; };
+        model.traverse(m => { if (m.isMesh && m.visible && !kept(m)) { m.visible = false; hidden.push(m); } });
+    }
+    mode = 'clay'; apply();
+    const who = alone ? (names.length > 3 ? names.slice(0, 3).join(', ') + ' +' + (names.length - 3) : names.join(', ')) : 'whole set';
+    // One changed part: four sides. Two: front and 3/4 of each. Three or four: 3/4 of each. Then sides of them all.
+    const SIDES = {FRONT: [0, .15, 1], RIGHT: [1, .15, 0], BACK: [0, .15, -1], '3/4': [1, .6, 1]}, tiles = [];
+    if (alone && picked.length <= 4) {
+        const per = picked.length === 1 ? ['FRONT', 'RIGHT', 'BACK', '3/4'] : picked.length === 2 ? ['FRONT', '3/4'] : ['3/4'];
+        for (const p of picked) { const E = boxOf([p]); if (E) for (const n of per) tiles.push([E, n, own(p)]); }
+    }
+    for (const n of ['FRONT', 'BACK', 'RIGHT', '3/4']) if (tiles.length < 4) tiles.push([F, n, who]);
+    tiles.forEach(([E, n, w], i) => shoot(orbitCam(E, SIDES[n]), n + ' · clay · ' + w, i, !alone));
+    for (const m of hidden) m.visible = true;
+    mode = stage === 1 ? 'clay' : stage === 2 ? 'material' : 'light'; apply();
+    let wanted = [];
+    if (o.cams?.length) for (const n of o.cams) { const hit = named(cams, n); if (hit.length) wanted.push(...hit); else missing.push('camera ' + n); }
+    else {  // the shot cameras that see the most of the focused parts (or of the set) at this frame
+        model.updateMatrixWorld(true);
+        const parts = [], tv = new THREE.Vector3();
+        for (const root of alone ? picked : [model]) root.traverse(m => {
+            const tb = new THREE.Box3();
+            if (m.isMesh && Math.abs(m.matrixWorld.determinant()) > 1e-12 && !worldBox(m, tb).isEmpty() && finite(tb) && tb.getSize(tv).length() > 1e-3) parts.push(tb);
+        });
+        const score = c => {  // parts whose box the camera's view reaches, so a wall filling a close shot counts
+            const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+            const e = c.getWorldPosition(new THREE.Vector3());
+            return parts.reduce((s, b) => s + (fr.intersectsBox(b) && b.distanceToPoint(e) <= c.far ? 1 : 0), 0);
+        };
+        wanted = cams.map((c, i) => [score(c), i]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+            .slice(0, 4).sort((a, b) => a[1] - b[1]).map(([, i]) => cams[i]);
+    }
+    const views = [...new Set(wanted)].slice(0, 4).map(c => [c, own(c) || 'camera']);
+    const around = alone ? {c: F.c, r: Math.min(set.r, Math.max(F.r * 3, set.r * .25))} : set;  // the changed parts with their surroundings
+    for (const [n, dir] of [['WIDE 3/4', [1, .8, 1]], ['TOP', [0, 1, 0]], ['WIDE FRONT', [0, .5, 1]], ['WIDE RIGHT', [1, .5, 0]]])
+        if (views.length < 4) views.push([orbitCam(around, dir), n]);
+    views.forEach(([cam, n], i) => {
+        const aspect = cam.aspect; cam.aspect = W / H; cam.updateProjectionMatrix();
+        shoot(cam, n + ' · ' + mode + (clip ? ' · frame ' + (Math.round(frame) + 1) : ''), 4 + i, mode !== 'light');
+        cam.aspect = aspect; cam.updateProjectionMatrix();
+    });
+    const issues = checks(), changes = brief(d, now);
+    ctx.fillStyle = issues.length ? '#7f1d1d' : '#0b1628'; ctx.fillRect(0, 0, sheet.width, TOP);
+    ctx.fillStyle = '#fff'; ctx.font = '700 18px system-ui,sans-serif';
+    ctx.fillText((model.name || live.file) + ' · v' + live.version + ' · ' + live.stage + ' · ' + (issues.length ? issues.length + ' ISSUES' : 'no issues found') +
+        ' · ' + (alone ? (asked.length ? 'focus: ' : 'changed: ') + who : 'whole set'), 14, 29, sheet.width - 28);
+    const png = sheet.toDataURL('image/png'), seen = clip ? Math.round(frame) + 1 : null;
+    mode = saved.mode; frame = saved.frame; playing = saved.playing; apply();
+    renderer.setPixelRatio(saved.pr); size();
+    return {png, report: {file: live.file, root: live.root, at: live.at, version: live.version, stage: live.stage, triangles: live.triangles,
+        frame: seen, focus: alone ? names : 'whole set', notFound: missing, issues, changes, diff: d, parts: now}};
+};
+
 async function load(meta) {
     try {
-        want = meta.version;
+        want = meta.version; caught = new Set();
         const gltf = await new GLTFLoader().loadAsync('/model.glb?v=' + meta.version);
         if (meta.version !== want) return dispose(gltf.scene);  // a newer export arrived while parsing
         if (scene) { mixer?.stopAllAction(); dispose(model); }
@@ -363,9 +642,15 @@ async function load(meta) {
         model.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
         const name = model.name || meta.file.split('/').pop().replace(/\\.glb$/, '');
         $('title').textContent = name + '.scene';
-        Object.assign(live, {file: meta.file, version: meta.version, loadedAt: new Date().toLocaleTimeString(), triangles: Math.round(tris),
-            cameras: cams.map(c => c.name), frames: last + 1, stage: ['', 'shapes', 'materials', 'light', 'motion'][stage]});
-        $('stat').textContent = 'LIVE · v' + meta.version + ' · ' + live.loadedAt + ' · ' + (tris >= 1e6 ? (tris / 1e6).toFixed(1) + ' M' : Math.round(tris).toLocaleString()) + ' triangles';
+        const issues = checks(), parts = atStart(summary), base = lastFile === meta.file ? lastParts : null;
+        Object.assign(live, {file: meta.file, root: meta.root, at: meta.at, version: meta.version, loadedAt: new Date().toLocaleTimeString(), triangles: Math.round(tris),
+            cameras: cams.map(c => c.name), frames: last + 1, stage: ['', 'shapes', 'materials', 'light', 'motion'][stage],
+            issues, changes: brief(diff(base, parts, set.r), parts)});
+        lastParts = parts; lastFile = meta.file;
+        $('stat').textContent = 'LIVE · v' + meta.version + ' · ' + live.loadedAt + ' · ' + (tris >= 1e6 ? (tris / 1e6).toFixed(1) + ' M' : Math.round(tris).toLocaleString()) + ' triangles' +
+            (issues.length ? ' · ⚠ ' + issues.length : '');
+        $('status').title = issues.join('\\n');
+        $('status').style.borderColor = issues.length ? '#ef4444' : '';
         const pulse = $('pulse'); pulse.classList.remove('fresh'); void pulse.offsetWidth; pulse.classList.add('fresh');
         $('empty').style.display = 'none'; $('err').textContent = ''; size();
     } catch (e) { $('err').textContent = 'Could not load ' + meta.file + ':\\n' + e.message; }
