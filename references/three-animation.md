@@ -1,6 +1,6 @@
 # Model, direct and animate in Three.js
 
-[Workflow](#choose-the-workflow) · [Setup](#plan-and-measure-once) · [Models](#build-and-show-the-design) · [Checkpoint 1](#checkpoint-1-in-threejs) · [Motion](#animate-the-whole-cut) · [Review](#show-the-movie-first) · [Repairs](#repair-in-threejs) · [Finish](#transfer-and-finish-in-blender)
+[Workflow](#choose-the-workflow) · [Setup](#plan-and-measure-once) · [Live preview](#live-preview) · [Models](#build-and-show-the-design) · [Checkpoint 1](#checkpoint-1-in-threejs) · [Motion](#animate-the-whole-cut) · [Review](#show-the-movie-first) · [Repairs](#repair-in-threejs) · [Finish](#transfer-and-finish-in-blender)
 
 ## Choose the workflow
 
@@ -23,6 +23,22 @@ During the single planning session after Step 3, put the source, review evidence
 Use a local Node workspace with `three@0.180.0` and Playwright with Chromium/WebGL 2 (tested with Playwright 1.62.1). Resolve packages from the take folder or an ancestor. Use Python 3.9+, FFmpeg, FFprobe and uv for the movie. Keep the player offline. Preserve the build command and lockfile. Exclude `node_modules` from deliverables.
 
 Use the locked audio, raster, FPS, full inclusive range and [five linked tables](production-blueprints.md#link-the-five-tables). Create `world_state.json` with stable scene, group, entity, zone, anchor and transition IDs. Give the workprint manifest `fps`, `full_start`, `full_end`, identical `range_start` and `range_end`, ordered `shots` with `id,start,end,camera,block,location`, and `source` paths for `script,narration,words,blueprint_approval`. Use absolute or manifest-relative paths. Carry cue inventory and world-state IDs forward. Fill the native scene and layer bindings only during finishing. Never create a dummy Blender scene to satisfy a draft manifest.
+
+## Live preview
+
+From Step 4 through Step 10, keep a live view open so the user can watch the build and correct it in chat (user, 2026-12-18). [`three_live.mjs`](../scripts/three_live.mjs) serves the newest complete `.glb` under the project folder on 127.0.0.1. Every open page reloads within a second of each export and keeps the viewer's orbit, camera and frame. It shows the file, version, update time, triangle count and camera, with a shot-camera menu in 9:16, play and a frame scrubber.
+
+```sh
+K="$HOME/.codex/skills/kreelux/scripts"
+node "$K/three_live.mjs" "EPISODE/04_three" --port 5174   # background; one per episode; three must be installed there
+```
+
+- In the Claude desktop app, open `http://127.0.0.1:5174` in the browser pane (for example `preview_start` with that URL) and bring it forward so the user sees it. Elsewhere, including Codex, give the user the link.
+- Export a GLB after each meaningful change: a new character, a fitted costume, a building, a prop group, a camera or light pass. Use the usual settings (binary, `onlyVisible: false`, embedded textures) and a fixed path such as `live/design.glb`. In Step 8 only the coordinator exports, to `live/anim.glb`, after each finished shot block. Both are views only, separate from the review takes and the one complete GLB.
+- After each export, look at the page yourself. Take a screenshot from the relevant shot camera or orbit view, and read `window.__live` for the loaded version. Say in one line what changed. This is a quick look, not a review round: log any defect you see.
+- Treat a correction the user types while watching as direction for the current step. In Steps 5–7 apply it before moving on. In Step 8 log it by shot, frame and code and keep animating, unless the user asks for it now. In Step 9 record it as part of the user's assessment. In Step 10 add it to the current round's repair ledger; it does not start a new round. Record each one in `qa/review_log.md`.
+- The live view uses simplified studio lighting when the scene has none. It is no substitute for the design views, Checkpoint 1, the Step 9 movie or any certification.
+- Stop the server at the end of Step 10 or when the session ends.
 
 ## Build and show the design
 
