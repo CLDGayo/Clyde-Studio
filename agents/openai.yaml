@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kreelux"
+  short_description: "Write Clyde stories, animate in Three.js and render in Blender"
+  default_prompt: "Use $kreelux to create an original Clyde story, score the script and full cut, model, animate, preview and repair in Three.js, then add photorealistic textures and lighting and render in Blender."

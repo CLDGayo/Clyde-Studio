@@ -1,0 +1,144 @@
+# YouTube Shorts title and tags
+
+## Render and encode the Short
+
+**Step 13.** Before the production benchmark and render, verify the [Step 12 record](production-review.md#record-the-result) in `source.audit_directory`. Handle stale or missing records there. A standalone diagnostic, camera trial or timing probe does not count as an export.
+
+1. **Format and look.** Use the [settings table](story-and-voice.md#reference-channel-and-settings) and the Step 7 look on [Fast EEVEE](blender.md#set-lighting-and-render). In-flight episodes keep their approved raster, frame rate and range. Use Cycles only when the user asks for Cycles video, which still needs the budget gate. Each output frame is one render: constant frame rate, never frame-blend filters (`minterpolate`, `tblend`, `framerate`).
+2. **Render by shot.** Use the [direct-by-shot helper](../scripts/render_fast_eevee_shots.py). It renders each approved scene and camera range with the VSE off and the compositor’s File Output nodes muted, checks picture routes and culling against the audit manifest and world-state ledger, runs the [render-graph picture checks](prepreview-audit.md#render-graph-picture-checks), and blocks any checked frame above **1,500,000 evaluated triangles**. Frames are 8-bit RGB **PNG**. On macOS run any render longer than a few minutes under `caffeinate -i -w <pid>` and keep the lid open: idle sleep stalled the Secrets Are Heavy render for two hours. Quote project paths, which may contain spaces, in render and encode scripts. Three.js tracks interpolate linearly across an in-shot camera cut, so motion blur on the last frame before each cut samples the camera and crowd moving toward the next shot. That frame shows a ghost crowd or an in-between view, whatever the blur position. Render those cut frames with motion blur off. Get the cut list from `measure_short.py` or a camera-jump scan, then check that each one matches its own shot. Secrets Are Heavy v2 had this at frames 1125, 1400, 1801, 2481 and 3224.
+3. **Benchmark before export.** On a representative heavy shot, render one warm-up frame and **ten consecutive timed frames** at production settings to the production destination. Project the local time from seconds per frame, PNG writes included, times the inclusive frame count (`end - start + 1`). The cap is **2 hours (7,200 s)** for the full frame count. Over the cap, stop. Diagnose with the reported probe times, triangle totals and shadow key, comparing a render copy with a suspect collection culled or the key’s shadows off. Show the findings and offer 720 × 1280 upscaled by the caption pass (re-save the raster, set the plan `resolution`, recertify), fewer samples (6 or 4), or the `reference` or `fast` look. Expect the default `photoreal` look to exceed the cap on a heavy set. Ask before rendering over the cap. Rerun it after any scene, settings or destination change. Export rechecks the projection at shot boundaries and saves progress if it stops.
+4. **Encode.** Write a contiguous six-digit PNG sequence, check for missing or unreadable frames, and encode BT.709 H.264 at the approved constant frame rate. `--audio` muxes the [master](#master-and-gate-the-short), made before export and starting on the first exported frame; then [burn the captions](#burn-the-captions) and run the gate.
+
+The shot renderer clears temporary camera bindings before setting the approved camera. It checks scene and camera at render and write time for each drawn frame, including the benchmark. A mismatch blocks acceptance of that span. Keep the same checks in episode-specific paths. Compare the rendered picture with the approved view if a shot looks frozen. Resolve the camera route before changing the animation.
+
+Let the approved picture count determine the output length. Pad a short audio tail and avoid `-shortest`. The helper checks the decoded frame count with FFprobe before promoting the partial file. Match the captioned delivery count to the approved range too.
+
+### Prepare the render plan
+
+Keep a JSON render plan beside the cut, with exact scene, view layer, camera, key-light and excluded collection names from the saved `.blend`. Bind each shot to its `scene_block_id` in the [world-state ledger](prepreview-audit.md#world-state-continuity-ledger). Shots have inclusive `start` and `end` frames and together cover the export range without gaps or overlaps. `fps` must equal the approved, saved frame rate. Choose `benchmark_shot` from the heavier shots; `benchmark_start` defaults to its first frame, and the warm-up and timed frames stay inside it. `geometry_frames` adds frames where geometry or visibility peaks.
+
+Every plan names `"resolution"`, `"look"` and `"samples"`. The defaults are `[1080, 1920]`, `"photoreal"` and `8`; an in-flight episode names its approved values. The resolution must equal each scene’s audited, saved raster, or the helper stops. The looks are `"photoreal"`, `"reference"` and `"fast"`, as in the [look tiers](blender.md#set-lighting-and-render). A two-shot example:
+
+```json
+{
+  "source": {
+    "blend": "cut.blend",
+    "world_state": "../world_state.json",
+    "audit_manifest": "shot_manifest.json",
+    "audit_directory": "qa/take-02"
+  },
+  "fps": 24,
+  "resolution": [1080, 1920],
+  "look": "photoreal",
+  "range_start": 1,
+  "range_end": 120,
+  "samples": 8,
+  "benchmark_shot": "S002",
+  "benchmark_start": 81,
+  "shots": [
+    {
+      "id": "S001", "start": 1, "end": 60, "scene_block_id": "auditorium-show",
+      "scene": "School", "view_layer": "ViewLayer", "camera": "S001 Camera",
+      "shadow_key": "Auditorium Key", "cull_collections": ["Courtyard Trees"]
+    },
+    {
+      "id": "S002", "start": 61, "end": 120, "scene_block_id": "courtyard-exit",
+      "scene": "School", "view_layer": "ViewLayer", "camera": "S002 Camera",
+      "shadow_key": "Courtyard Sun", "cull_collections": ["Auditorium", "Audience"],
+      "geometry_frames": [107]
+    }
+  ]
+}
+```
+
+`inspect` checks mappings and evaluated geometry without writing frames; `benchmark`, the default, checks timing only.
+
+Run the full-quality frame sequence through `export` after the full-cut quarter-resolution playback review, strict `prepreview` and `review` in `source.audit_directory`, [Checkpoint 3](prepreview-audit.md#checkpoint-3-climax-contact-sheet) and the Step 12 record all pass against the same saved revision. Apply this order to rerenders and episode-specific render scripts as well. Use the certified range, shot order, cameras and culling. A partial-preview receipt is valid only for its excerpt. The export helper benchmarks and writes `video.mp4` to a fresh take folder after the gate passes.
+
+For a camera-trial still, run `--mode trial --camera-trial S001 'Balcony Camera'` with the same plan and a fresh output directory. The still is the shot midpoint unless `--trial-frame` names another. The trial keeps the shot’s scene, layer, Scene Block and culling, and checks occupancy, framing, sign fit and overlays. No slates.
+
+```sh
+blender -b '/path/to/cut.blend' --python-exit-code 1 \
+  --python "$HOME/.codex/skills/kreelux/scripts/render_fast_eevee_shots.py" -- \
+  --plan '/path/to/render_plan.json' --output '/path/to/new_take' \
+  --mode export --audio '/path/to/master.wav'
+```
+
+### Burn the captions
+
+Burn single-word captions from the locked words with [burn_captions.py](../scripts/burn_captions.py), on every workprint and on the master. Its style matches the reference. Each word appears `--lead-frames` (default 2) before it is spoken and holds until the next, so pauses never blank. `--sfx` takes `{"text", "start"}` rows so spoken sound words are captioned too. It keeps the rendered size; `--size` upscales with Lanczos. Audio is copied unchanged. It refuses an existing output and writes `<output>.captions.json`.
+
+```sh
+uv run "$HOME/.codex/skills/kreelux/scripts/burn_captions.py" take-03/video.mp4 \
+  --words 03_audio/take-02-words.json --sfx 03_audio/sfx-captions.json \
+  --output 05_output/final.mp4
+```
+
+### Master and gate the Short
+
+1. **Mix and master the sound** with [master_audio.py](../scripts/master_audio.py) before export. It sets the bed `--bed-under` dB (default 8) under the voice in speech windows. Use one `--bed-dip START-END[:DB]` (default 6 dB) where the story goes quiet. Build the bed’s lift after the last word into the bed stem. The ocean profile uses `--bed-under 7` with no dip and no lift. Keep SFX sparse: a frame-0 boom (ocean: a stereo whoosh under the first second), the signature sound in the longest pause, fall impacts, rumbles under ominous lines. Output runs to the end of the voice or SFX with no fade; a shorter bed is refused. The 4×-oversampled limiter starts 0.5 dB below `--true-peak` (default −1.0). The helper measures a temporary stereo AAC encode at the renderer’s 192 kb/s and adjusts headroom for measured overshoot within four total passes. Check `result` and `aac_192k` in `<output>.master.json`. Stop on a failed peak or WAV loudness outside ±0.5 LU of `--target-lufs` (default −10.5). The actual mux, especially at another bitrate, still needs the final measurement.
+
+   ```sh
+   uv run "$HOME/.codex/skills/kreelux/scripts/master_audio.py" --voice 03_audio/take-02-pitch.wav \
+     --bed 03_audio/bed.wav --sfx 03_audio/sfx.wav --words 03_audio/take-02-words.json \
+     --bed-dip 106-112.75 --output 05_output/master.wav
+   ```
+
+2. **Export** the picture with `--audio` set to that master, then burn the captions at the rendered size.
+3. **Gate the master.** It must exit 0; review warns with the user. Measure our master, never a re-encode; it takes minutes.
+
+   ```sh
+   uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" 05_output/final.mp4 \
+     --words 03_audio/take-02-words.json --captions 05_output/final.mp4.captions.json \
+     --profile reference --out qa/final-measure.json
+   ```
+
+   The reference profile checks the [settings table](story-and-voice.md#reference-channel-and-settings) targets, unique frames (at least 99%) and audio; each check passes, warns or fails. An episode on the fast-cut or ocean profile passes `--profile fast-cut` or `--profile ocean` instead. Episodes started before this profile use their approved profile or `--profile none`.
+
+   **Delivery scorecard.** With the final master, captioned encode and existing measurements, confirm speech intelligibility, accent timing, true peak, phone readability and synchronization. Reuse unchanged Step 11 evidence and update affected or pending [scorecard rows](retention-scorecard.md#when-to-score) against the delivery revision. Append the result and evidence to `qa/review_log.md` before preservation. Show the user the editorial score out of 100 and its verdict when complete, otherwise state the assessed points and missing evidence. This does not modify the bound Step 12 record, replace encode checks or require an extra render.
+
+4. **Refresh the records.** Run [`--preserve`](production-review.md#keep-records-outside-the-video-project) on the reviewed take to keep the latest log and saved final measurements available after archiving. If export revealed a confirmed problem, include the cumulative list of Step 13 incidents using the [mistake fields](production-review.md#record-the-result) with `detected_step` set to 13 for new export findings. From the skill folder run `python3 scripts/production_review.py "/project/qa/take-02" --preserve --post-export < /path/to/export-issues.json`. The input is a JSON array. Retain previous codes for that take, including any historical Step 11 export entries exactly as saved. The command saves observations in the independent lesson annotations and refreshes Graphify and the report. These findings count for recurrence across titles. The earlier Step 11 performance measures stay unchanged.
+
+## Write the title
+
+1. Identify the Short’s main viewer interest and one or two search phrases for its story, genre and language. Compare wording with authorized channel search insights when available, labeling any data you cite.
+2. Refine the Step 2 title against the finished cut. Lead with the unusual rule, the problem or the prop that matters, with the important words early. Kreelux’s usual title is three to six words with one fitting emoji; the reference profile favors about three that compress the first spoken line. If the title is open, show a recommended title and one distinct alternate. Keep an approved title unless the user asks for a revision.
+3. Write no description (user, 2026-12-12). If a licence requires an asset or music credit, ask the user how to give it before uploading.
+
+## Choose YouTube tags
+
+- **No hashtags (user, 2026-12-12).** Put no `#` terms in the title, description or captions.
+- **YouTube tags.** Show a separate comma-separated list of plain keyword phrases for the Tags field: relevant names, topics or genuine spelling variants. Save the approved tags with the title. [YouTube video tags](https://support.google.com/youtube/answer/146402)
+
+## Release the approved Short
+
+**Collect the release choices.** Use the approved title and target channel in the first question; resolve an open channel first. Ask unanswered questions in order with the host’s choice tool or numbered options. An explicit choice for this Short is the answer. Wait for a submitted choice for visibility and audience. For a schedule, get the date and time first, using Asia/Tokyo when the time zone is open. [YouTube audience settings](https://support.google.com/youtube/answer/9527654) · [YouTube visibility settings](https://support.google.com/youtube/answer/157177)
+
+**Upload the approved master.** Start when the YouTube action is authorized, visibility and audience are resolved, and `final.mp4` is verified. Use the signed-in YouTube Studio session through supported browser tools and verify the channel. Check for an existing draft or release of this master first, and link the observed video ID to the channel and the master’s checksum. After an uncertain upload or save, find that ID or draft before retrying. Enter the agreed title and tags, with no hashtags; leave the description empty. Set the confirmed audience and complete applicable disclosures. Resolve blocking processing or checks results within the authorized scope.
+
+**Add no cover or description (user, 2026-12-12).** Do not upload a custom thumbnail or pick a cover frame; leave the platform's default and an empty description.
+
+**Set and verify visibility.** Save Private for “Keep it private” and Public for “Publish it now.” For a schedule, count the channel’s scheduled releases in the selected time zone and use a future slot under the limit of two per local date. If the date is full, use the next date with room when the user allowed flexibility, or ask which slot to use. Recheck the count before saving, excluding this Short if it is being moved. Reopen the entry and verify visibility, audience and any schedule date, time and time zone. Verify playback for a public release. Share the observed link and status. [YouTube scheduling controls](https://support.google.com/youtube/answer/1270709)
+
+## Cross-post the approved Short
+
+The brand name everywhere is **This Town Makes No Sense**. Post only to accounts with a verified URL below. If the URL says "not set up", skip that platform and say so.
+
+| Platform | Account URL |
+|---|---|
+| Facebook Page | https://www.facebook.com/thistownmakesnosense (verified 2026-12-11) |
+| Instagram | Skipped by the user (2026-12-11); not set up |
+| X | Skipped by the user (2026-12-11); not set up |
+| TikTok | Skipped by the user (2026-12-11); not set up |
+
+**Facebook and Instagram post together (user, 2026-12-11).** Upload the video once as a reel on the Facebook Page, through the Page composer or Meta Business Suite, with sharing to the linked Instagram account turned on. Before posting, check that the selected Instagram is the This Town Makes No Sense account and never Replay Radar or a personal profile. While the table marks Instagram skipped, post to Facebook alone without asking about Instagram. Once it is set up, if it isn't linked or verified, post nothing and ask. Afterward verify both posts. If Instagram fails, report it and don't upload Facebook again.
+
+After the YouTube release, ask which of the verified accounts should get this Short, then show each caption. Post only with the user's approval. Check the signed-in account against the table and look for an existing post of this master first. Reuse `final.mp4`, use the title as the caption, and add no cover, and use each platform's own visibility, audience and AI-content controls. Reopen each post, verify it, and record its link in the project note.
+
+## Archive the editable project
+
+**Package and verify.** After the approved master and the confirmed release or schedule, archive only with authorization. Verify the Drive account, destination and sharing. Preserve relative paths and include the editable scene and dependencies, rebuild scripts, narration and stems, captions, master, review takes, YouTube package, and production records and credits. For Three.js episodes include editable motion source, snapshot inputs, package lock, build command, take JSON, packed GLB, event data, interactive review, world samples, mapping scripts, binding evidence and the finished Blender file. Verify that paths resolve after restore. Record how to restore shared dependencies. Keep credentials out. Make a manifest of relative paths, byte sizes and SHA-256 checksums. Check the package locally, then verify the remote copy against the checksums, downloading to compare bytes when Drive has no matching checksum. Reconcile uploads by Drive ID after an uncertain result.
+
+**Record the restore path and the lessons.** Refresh and verify the [independent review copy](production-review.md#keep-records-outside-the-video-project) before cleanup, including when resuming an older archive step. Keep `~/Documents/ChatGPT/Kreelux Records/` outside the package and all removal paths. Read back a project note or receipt with the independent review path, YouTube and Drive links, release status, verification date, manifest and restore instructions, outside the cleanup paths. In Roblox Second Brain, save it in the project note. Before any local deletion, copy `qa/*.md`, the Step 12 findings from the matching `production_review.json` and a summary of the repair ledger (attempts per shot and failure code) into that note.
+
+**Clean up if authorized.** If anything is missing, modified or unverified, keep the full local project until it is resolved. Reverify the archive, then recheck the exact project-owned paths against the manifest before moving local copies to Trash. Keep shared files in place, and use local-only removal for synced files so the cloud copy stays. Update the receipt, refresh the project’s Graphify index when applicable, and report the archive link, verification and cleanup result.

@@ -1,0 +1,203 @@
+---
+name: kreelux
+description: Use when developing original SensBlox-inspired story ideas and scripts or creating, resuming or reviewing a Roblox story Short with Kreelux, including its 100-point editorial retention scorecard. Use Three.js for modeling, sets, props, cameras, animation, previews and all repairs. Use Blender for photorealistic finishing and rendering.
+---
+
+# Kreelux
+
+Work through 15 steps, one at a time. A new run starts at Step 1. Resume from the last agreed milestone and verified inputs. Use numeric step labels only. For older runs match milestones by deliverable and keep the evidence and repair count. A previous learning record maps to Step 12, an export to Step 13, a release to Step 14 and an archive to Step 15. Complete Step 12 before the next full export without repeating finished work. Answer workflow questions directly. Clyde from *My Map Only Shows Lost Things* leads every Short in his established design, and his choices drive the turning point and outcome.
+
+Open each step with its number, what you will do, and what the user receives. Read its reference first. Ask one focused question about any unresolved input; an explicit choice for this run already answers it. Offer existing files for reuse, show the result, and wait for any required review. Steps 14 and 15 run only when requested.
+
+**Story development.** For new ideas, batches, scripts and revisions, [compare multiple SensBlox stories](references/story-and-voice.md#study-the-stories) before drafting. Give Clyde a personal reason to act, plant a clue that changes meaning, and let his choice change something we can see. Vary the conflict, relationships and ending. The production profile sets pacing. Run the [storytelling audit](references/story-and-voice.md#sensblox-storytelling-audit) on the actual script before recording. Preserve approved episodes and locked narration unless the user requests a revision.
+
+**Retention review.** Apply the [SensBlox timing findings](references/story-and-voice.md#retention-guidance) and [100-point retention scorecard](references/retention-scorecard.md) to new work. Use the Step 2 script review and Step 11 playback, then the existing production record. Scores are advisory editorial judgments. Never report a score as audience retention, withhold a preview for scoring or start an extra repair cycle. For a score-only request, assess the specified version and stop.
+
+**New Shorts start in Three.js.** [Build models and animate in Three.js](references/three-animation.md) from Step 4 through the full review in Step 9 and all repairs in Step 10. Keep editable Three.js source for all new characters, wardrobe, environments, props, camera paths, effects and performance. Show actual Three.js views in Steps 5–7 and deliver the full Three.js movie in Step 9. A package install, bindings JSON or a viewer of a newly modeled Blender set cannot satisfy these steps. Name the tool used and link the source and view when presenting evidence.
+
+**All repairs belong in Three.js.** On new videos the only Blender use before Step 11 is read-only extraction of a previously approved asset when required. Keep Blender out of the repair cycle, including diagnostics and interim previews. In Step 11 import and verify the finished Three.js cut unchanged. Limit Blender work to textures, photorealistic materials, lighting, rendering and verification. Never patch a defect on the imported scene. If finishing or delivery exposes a defect, return to Step 10 in Three.js with the same repair ledger, then repeat the handoff and certification. This applies to workers, direct jumps and resumes.
+
+**Existing episodes.** Preserve approved plans, completed work and the repair count. [Check the route](references/three-animation.md#choose-the-workflow) before resuming. Use the editable Three.js source for any further repairs. If a legacy episode has only a Blender source, preserve it and seek direction on migration before editing. Never migrate an existing project without explicit direction.
+
+**Standing visual direction, including direct jumps and resumes.** Use [City Crossing](assets/city-crossing-cinematic.png) as the primary reference for buildings, cities and manufactured assets, and [Glacial Shore](assets/glacial-shore-cinematic.png) as the primary reference for nature and landscapes. In mixed views use both under consistent cinematic lighting. Make the world and **every visible non-character asset** photorealistic from the first Three.js design review across all profiles. Use real geometry, physically based materials and cinematic preview lighting. Refine surfaces and lighting at final render. A lightweight Three.js motion preview may simplify surface detail and lighting. Keep scale, silhouettes, story cues and contact surfaces accurate. Keep the approved Roblox cast unchanged. Apply the [visual references](references/world-backgrounds.md#primary-visual-references) to new, reused and replacement work. Carry it into plans, build assignments and review briefs. Only an explicit user direction changes the look.
+
+**Outdoor depth.** Plan and build [five layers from foreground to horizon](references/world-backgrounds.md#five-layers-of-depth) for every outdoor setting, including views through openings. Keep distant geography readable wherever the view opens. No planned camera move may expose the edge of the constructed world. [Check each full camera path](references/world-backgrounds.md#check-the-entire-camera-path) at Checkpoint 1 and again in final playback.
+
+**Startup and resume.** Before production work, [search earlier lessons with Graphify](references/production-review.md#search-prior-lessons-with-graphify). From the skill folder run `python3 scripts/review_graph.py query`, adding the relevant action, reused asset or failure code as search terms when known. Check recurring and high-severity risks first. Read only the matching evidence. After Step 3, search newly identified risks and carry the relevant checks into the existing plans for Steps 4–8.
+
+**One Codex Plan Mode session after Step 3.** Once the approved narration and word timings are locked, [enter Plan Mode](references/production-blueprints.md#one-planning-session) before drafting the five plans together. If a manual switch is needed, ask then. Obtain one approval for the complete bundle. Return to Default (execution) mode before Step 4.
+
+**Steps 4–8 execute the approved blueprint.** On entry, jump or resume, verify the receipt and read the applicable plan. Continue in execution mode. Skip any old instruction in plans or handoffs to start Step 7 or 8 in Plan Mode or request another proposal approval. Keep all production reviews, including Checkpoint 1 before Step 8. Use approved answers in place of opening questions. Reuse verified assets, measurements and prior decisions. Follow **What TO DO** and check every **What NOT TO DO** rule. In Step 8 log open picture or motion defects for Step 10 and require resolution for certification. Record deviations, useful fixes and repeated work in the [project review log](references/production-blueprints.md#execute-and-hand-off) for Step 12.
+
+**[Revisions](references/production-blueprints.md#apply-revisions).** An explicit Step 4–8 revision in chat authorizes the named plan edits. Log the direction, validate the revised bundle, refresh the receipt and rerun affected checks. Get fresh approval for agent-proposed changes or edits to the locked script, narration or FPS.
+
+## Codex model routing
+
+In Codex, use these approved targets at each step, phase change, direct jump or resume. Skip the Claude Code desktop instructions below. Keep one planning session after Step 3 and return to execution for Step 4.
+
+| Step | Work | Model ID | Reasoning effort |
+|---|---|---|---|
+| 1 | Story research and ideas | `gpt-6.3-astra` | `high` |
+| 2 | Script and retention audit | `gpt-6.3-astra` | `high` |
+| 3 | Narration and word alignment | `gpt-6.2-sol` | `medium` |
+| After 3 | Plan Steps 4–8 together in Plan Mode | `gpt-6.3-astra` | `xhigh` |
+| 4 | Three.js project setup | `gpt-6-luna` | `medium` |
+| 5 | Cast, faces and rigging | `gpt-6.2-sol` | `high` |
+| 6 | World and props | `gpt-6.2-sol` | `high` |
+| 7 | Cameras, lighting and staging | `gpt-6.3-astra` | `high` |
+| 8 | Direct full-cut animation | `gpt-6.3-astra` | `xhigh` |
+| 8 | Four animation script writers | `gpt-6.2-sol` | `high` |
+| 8 | Integration and continuity | `gpt-6.3-astra` | `high` |
+| 9 | Full Three.js preview and visual inspection | `gpt-6.1-terra` | `high` |
+| 10 | Three.js repairs and verification | `gpt-6.2-sol` | `high` |
+| 11 | Blender finishing and transfer verification | `gpt-6.2-sol` | `high` |
+| 12 | Production review and skill improvement | `gpt-6.3-astra` | `high` |
+| 13 | Render supervision and export | `gpt-6-luna` | `medium` |
+| 14 | Upload and visibility | `gpt-6.1-terra` | `medium` |
+| 15 | Archive and restore verification | `gpt-6-luna` | `low` |
+
+**Apply and verify.** Check the available controls for the relevant session or agent. Set `model` and `reasoning_effort` explicitly where supported. Verify the effective selection before claiming a switch. Agent availability alone cannot confirm the main chat's model. If a target or switch is unavailable, state the limitation and exact manual selection, then continue with the current authorized session where capable. Keep the current coordinator, approvals and completed work. Use `max` or `ultra` only for a specific problem that persists at lower effort after checking inputs and tools. Return to the table when it is resolved.
+
+**Step 8 in Codex.** After Checkpoint 1, the director divides the approved animation plan into four non-overlapping shot groups with shared timing, rig bindings and boundary poses. Run four Sol writers in parallel where supported and authorized, in waves if needed. Each writer edits only its assigned Three.js shot scripts. If delegation is unavailable, work through the same groups locally. On resume, skip completed work. The coordinator integrates the groups, checks continuity and exports one playable cut. Log visual defects and show the whole movie in Step 9 before repairs. A model change never resets the two-round Step 10 limit. Keep Blender, manifests, review evidence, the ledger, uploads and archiving with the coordinator. No parallel agents during benchmarks or rendering.
+
+## Claude Code desktop only
+
+**Model routing (Claude Code desktop, approved 2026-12-09 with current step numbers).** When a step’s opening inputs are settled, set this session with `set_session_model`/`set_session_effort` on `self` (the change applies from the next request). Step 12 keeps the current session and settings. If a model is missing from the picker, use Opus 5.5 high. Running this skill authorizes each fan-out listed below, and only those: run each as a Workflow after that step's approvals. Every `agent()` sets `model: 'opus', effort: 'high'` explicitly and never inherits effort. Workflow agents only read saved PNGs, sheets, audit JSON and plans, except Step 8’s script writers, who also write animation scripts for their own shots. No agent drives Blender or writes the `.blend`, manifests, `review_evidence.json` or the ledger, or touches YouTube or Drive. Never fan out during renders or the Step 13 benchmark. Use xhigh only for the Step 8 session; never use max, and never use xhigh anywhere else.
+
+| Step | Session | Fan-out |
+|---|---|---|
+| 1 | Opus 5.5 high | 4–6 hook ideators with distinct conflicts and relationships → 2–3 judges checking variety and originality |
+| 2 | Opus 5.5 high | one author drafts, 4–5 read-only critics cover causality, emotional payoff, originality, tone/titles and cues |
+| 3 | Opus 5.5 high | after the five plans exist, one verifier per plan + one cross-plan reviewer for IDs, frames, continuity and dependencies |
+| 4 | Sonnet 5.5 medium | none |
+| 5 | Opus 5.5 high | 2–3 judges on the saved turnaround stills |
+| 6 | Opus 5.5 high | 2–3 judges split the location views, object crops and signs. Include a separate asset verdict. |
+| 7 | Opus 5.5 high | 3–4 judges on the Checkpoint 1 evidence |
+| 8 | Opus 5.5 xhigh, ultracode (Fable 5.2 unavailable) | 4 script writers, one shot group each, no repair or critic rounds |
+| 9 | Opus 5.5 high | none before the user reviews the full cut |
+| 10 | Opus 5.5 high | after human review, 4 reviewers split the full-cut checks and 1 verifier checks passes. Consolidate once per round. |
+| 11 | Opus 5.5 high | verify the final transfer and playback with the existing review team |
+| 12 | Continue the Step 11 session | none, coordinator reviews and applies verified improvements |
+| 13 | Opus 5.5 high | after export, 2–3 title writers |
+| 14 | Sonnet 5.5 high | none |
+| 15 | Sonnet 5.5 medium | none |
+
+## Production steps for both hosts
+
+### Step 1 — Study SensBlox and Choose the Story
+
+Read [reference settings](references/story-and-voice.md#reference-channel-and-settings) and [study the stories](references/story-and-voice.md#study-the-stories) before pitching ideas. Use the saved studies first. Reuse that comparison for the batch.
+
+> I’ll compare several SensBlox stories and use what they do well to develop an original story for Clyde.
+
+If the premise is open, offer distinct ideas in the requested number or ten by default. Honor a supplied premise. For the chosen idea, show the first visible consequence, what Clyde cares about, the question, the early clue, what changes its meaning, the time for Clyde to act and the changed last image. Confirm the beat table, premise and settings together before scripting. Keep the reference long-take default unless the user names fast-cut or ocean.
+
+### Step 2 — Write and Audit the Script
+
+Read [script and cue inventory](references/story-and-voice.md#script-and-cue-inventory) and [SensBlox storytelling audit](references/story-and-voice.md#sensblox-storytelling-audit). Apply them to the selected story even if its outline already contains full narration.
+
+> I’ll write Clyde’s narration and check whether the audience can spot the clue, understand his choice and feel the payoff.
+
+Deliver title options, clean script, shot breakdown, cue inventory and `Script_tagged.md`. Include the audit verdict, a concrete setup and payoff pair, the [partial script score](references/retention-scorecard.md#when-to-score) out of the assessed weight (up to 74) and any remaining issue in the same review. Resolve material weaknesses in the draft and lock the user-approved version. No separate audit approval or new numbered step.
+
+### Step 3 — Record the Voice and Time the Words
+
+Read [Story and voice](references/story-and-voice.md#voice-and-alignment). **Before generating, commissioning or replacing narration for a new script**, verify the exact approved text has a passing [storytelling audit](references/story-and-voice.md#sensblox-storytelling-audit). On a direct jump or resume, run any missing or stale check before recording. Reuse a matching pass. Preserve pre-existing approved productions.
+
+> Which voice should I use? You can attach audio, name a take, or describe the performance. I’ll let you review the final take before I align its words.
+
+Pitch up a new ElevenLabs narration from the dry original at the same pace; get the take approved. Align the exact approved audio to the script, check it with `measure_short.py --words`, and lock its duration and timestamps. Reuse those times for the [pace check](references/story-and-voice.md#measure-story-timing).
+
+**After Step 3 — Integrated production planning for Steps 4–8.** Follow the [single planning session and approval procedure](references/production-blueprints.md#one-planning-session) before starting production. Turn the locked script, cue inventory, approved take and aligned words into one visual sequence across five linked plans. Trace each cause, visible action, reaction and payoff. Include the [editable Three.js models, motion and camera bindings](references/three-animation.md#plan-and-measure-once) in these same five plans. For physical actions, link each support, grip, weight transfer and camera sightline across the five plans. Resolve contradictions, identify reusable work and run `validate_continuity.py` before sharing five clickable links and a short summary. Include the closest planned view and the construction and material choices for each visible asset family. Keep the reviewed digest. Record and verify the receipt for the explicitly approved bundle before Step 4. Measure rig limits, coordinates and framing in Steps 5–7.
+
+### Step 4 — Set Up the Three.js Project
+
+Read [Three.js setup](references/three-animation.md#plan-and-measure-once) and the approved `04_project_setup_plan.md`.
+
+> I’ll set up the editable Three.js project, check the timeline against the narration and verify the local preview tools.
+
+Start the [production measurements](references/production-review.md#measure-each-production), record the workflow and skill version, and create the Three.js scene entry point, named groups, Scene Blocks, shot routes and draft manifest. Verify the FPS, raster, range and offline WebGL capture. Preserve the five-plan approval. A Blender scene is first created during finishing.
+
+### Step 5 — Model and Rig the Cast in Three.js
+
+Read [Three.js design](references/three-animation.md#build-and-show-the-design) and the approved `05_characters_cast_plan.md`.
+
+> I’ll reuse approved characters, model new cast and wardrobe in Three.js and show the cast from three angles.
+
+Preserve the [approved Roblox look](references/blender.md#default-character-look) and Clyde’s identity. Create or fit characters, hair, wardrobe, accessories, expressions and joints in editable Three.js modules. Select reactions from the [120-face cast library](references/three-animation.md#choose-and-stage-faces) by story beat and stage only the chosen IDs. Keep each returning actor’s default face and existing selectors. Verify dressed motion limits, sockets, shoes, local facing and expressions. Show front, three-quarter and rear WebGL views. Save the approved cast, bindings, sources and reusable profiles.
+
+### Step 6 — Build the World and Props in Three.js
+
+Read [World backgrounds](references/world-backgrounds.md), [Three.js design](references/three-animation.md#build-and-show-the-design) and the approved `06_location_world_plan.md`.
+
+> I’ll model the locations and props in Three.js and show the wide views, close details and story sightlines.
+
+Use the [primary visual references](references/world-backgrounds.md#primary-visual-references). Build terrain, buildings, props, signs and background life in Three.js with detailed geometry and physically based materials. Check scale, support, clearance, grip points, hinges, sightlines, occupancy and triangle budgets against the dressed cast. [Show each location and the assets](references/world-backgrounds.md#review-the-built-assets) at their largest planned screen size in Three.js. Verify the cast is unchanged.
+
+### Step 7 — Stage Cameras and Lighting in Three.js
+
+Read [Three.js Checkpoint 1](references/three-animation.md#checkpoint-1-in-threejs) and the approved `07_lighting_camera_fx_plan.md`.
+
+> I’ll stage the camera moves, lighting and effects in Three.js and show the Checkpoint 1 views.
+
+Author the real lens, motion, focus intent, lighting, atmosphere and effects cues in Three.js. Evaluate visibility and camera clearance at the planned action extremes and [narration cues](references/animation-and-collisions.md#check-what-changes-on-screen). **Checkpoint 1 is mandatory before Step 8.** Show WebGL wide views, asset and sign crops and three cast angles under the planned light. Resolve failed or missing evidence. Preserve this exact Three.js scene revision.
+
+### Step 8 — Animate the Whole Video in Three.js
+
+Read [Three.js animation and transfer](references/three-animation.md), [Animation and collisions](references/animation-and-collisions.md) and the approved `08_animation_continuity_plan.md`.
+
+> I’ll animate the entire story in Three.js and save a playable cut with narration and draft captions for your review.
+
+Confirm Checkpoint 1 passed. Back up the editable project. Check the approved cues, models, world and camera routes against the Three.js scene. [Animate from contacts in three passes](references/animation-and-collisions.md#animate-in-three-passes) through the ending. Use measured supports, verified movement, idle before IK, planted contacts, [timed facial expressions and speaking mouths](references/three-animation.md#choose-and-stage-faces), moving props, background life and shot cameras. Sample motion without rendering. Preserve each Scene Block, approved FPS and duration. Only plan-named glides and freezes are exempt. Save editable source and [one complete animated GLB](references/three-animation.md#animate-the-whole-cut).
+
+**Finish the first pass without polish loops.** Fix only technical blockers that prevent animation or a playable full cut. Log visible defects with shot, frame and code, then keep animating. No short test approval, automatic picture repairs or per-shot critic rounds. On resume, keep usable animation, carry old findings forward and finish the missing shots. Follow the [full-cut handoff](references/animation-and-collisions.md#full-cut-handoff) for legacy plans. Unless the user requested a Step 8 stop, continue directly to Step 9 and show the full movie.
+
+### Step 9 — Full Three.js Preview and Human Review
+
+Read [Preview and repair](references/prepreview-audit.md#run-the-gates).
+
+**Checkpoint 2 — Human review of the entire rough cut.** Use Three.js to [capture the complete GLB playback](references/three-animation.md#show-the-movie-first) and supply an offline player for scrubbing and orbit inspection. Generate the [full rough cut](references/prepreview-audit.md#first-human-review) at quarter resolution with approved narration and burned-in draft captions. Show the movie first, label known limitations and ask for timestamped feedback. Wait for the user’s assessment or explicit direction to proceed after viewing. A clean audit is unnecessary for this first look. Never treat the rough cut as certified.
+
+### Step 10 — Repair and Verify in Three.js Only
+
+Read [the review and repair procedure](references/prepreview-audit.md#run-the-gates). After the user responds, preserve the first movie and combine their feedback with the Step 8 log and full-cut Three.js checks. [Repair the affected shots and their dependencies](references/three-animation.md#repair-in-threejs) together. Use [at most two automated repair rounds for the entire video](references/prepreview-audit.md#scoped-re-audits-and-the-repair-limit). Verify each batch in Three.js. Stop for direction if blockers remain at the limit. If nothing needs fixing, reuse the reviewed take. Proceed with one verified full cut.
+
+### Step 11 — Apply the Photorealistic Finish in Blender and Verify the Cut
+
+[Transfer the verified Three.js cut](references/three-animation.md#transfer-and-finish-in-blender) into a fresh Blender file. Verify fidelity, apply textures, materials and cinematic lighting, then review the full rendered cut at normal speed. Compare difficult actions against synchronized Three.js playback. Require passing picture and motion checks, full-range strict prepreview, the guarded preview and [strict playback review](references/prepreview-audit.md#step-11-contact-sheet-and-playback-gate) on the same saved revision. Use that playback for the [cut scorecard](references/retention-scorecard.md). Report earned points, assessed weight and evidence. Return any repair to Step 10 using the remaining budget. Recertify after changes.
+
+**Checkpoint 3 is mandatory before Step 12.** Show a climax contact sheet from the shot cameras at the payoff verbs, with readable hero faces and no workprint or debug overlays. Match the passing review to the saved revision.
+
+### Step 12 — Production Review and Skill Improvement
+
+Read [Production review](references/production-review.md) after Three.js corrections, strict Step 11 full-cut review and Checkpoint 3 pass.
+
+> I’ll compare the plan with what happened in production, check the audit and repairs, and show what I learned and which improvements I verified.
+
+Review Steps 4–11 together, including time to first movie, transfer errors and repeated work. Apply supported, reusable changes to Kreelux with a recovery copy and regression checks. Keep episode-specific fixes local. Ask before changing creative direction, permanent preferences, established requirements or approval gates. If evidence supports no change, leave the skill untouched. Recheck affected production evidence and save `production_review.json` against the final passing reports. Include the [reviewed cut scorecard](references/production-review.md#retain-the-editorial-evidence), concise lessons and the [measured performance](references/production-review.md#measure-each-production) in the review. After [all records are saved](references/production-review.md#keep-records-outside-the-video-project), confirm the automatic Graphify and improvement report refresh. Link both the record and report. Summarize confirmed repeats, comparable changes or missing evidence, checks, fixes and deferred decisions.
+
+### Step 13 — Render, Export and Finish
+
+Read [YouTube packaging](references/youtube-packaging.md#render-and-encode-the-short).
+
+> What captions or music should I keep or change? I’ll render the approved cut and show the MP4, title and tags.
+
+Before full-quality rendering, verify the full-cut quarter-resolution review, strict reports, Checkpoint 3 and Step 12 record all match the same saved revision. Check the master and its AAC test encode with `master_audio.py` before committing to the full render. Run the heavy-shot benchmark at production settings and stop if it forecasts over 2 hours. Use the certified routes to render 8-sample `photoreal` PNG frames at 1080 × 1920 and 24 fps. Verify the encoded draft and approved master. Burn captions and gate the delivered encode with `measure_short.py`; in-flight episodes keep the approved raster and profile. Use the delivery checks to [finish the scorecard](references/youtube-packaging.md#master-and-gate-the-short) and report the result with the master. Make no cover, description or hashtags (user, 2026-12-12). Show the [title and tags](references/youtube-packaging.md#write-the-title).
+
+### Step 14 — Upload the Short and Set Visibility
+
+Read [YouTube packaging](references/youtube-packaging.md#release-the-approved-short).
+
+> How should the approved Short go live on the chosen channel? Keep it private, publish now, or schedule it.
+>
+> Which audience setting applies? General audience (No, it’s not made for kids) or directed to children (Yes, it’s made for kids).
+
+Confirm the channel, master, audience, visibility and any schedule before uploading. For Facebook, Instagram, X or TikTok, follow [Cross-post](references/youtube-packaging.md#cross-post-the-approved-short). Add no cover photo or thumbnail and leave the description empty and add no hashtags on every platform (user, 2026-12-12). Apply the approved title and tags, verify the saved result and share the link.
+
+### Step 15 — Archive the Editable Project
+
+Read [YouTube packaging](references/youtube-packaging.md#archive-the-editable-project).
+
+> Which private Drive folder should hold the archive? I’ll verify the package and give you a restore receipt.
+
+Archive only with authorization. For Three.js takes include editable sources and transfer files alongside the Blender project. Verify the copy and record its restore path and checksums. Refresh the [independent records](references/production-review.md#keep-records-outside-the-video-project) and exclude their folder from cleanup. Copy `qa/*.md`, the Step 12 findings and the repair-ledger summary to the vault note before any separately authorized local deletion.

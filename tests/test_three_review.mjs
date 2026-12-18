@@ -1,0 +1,135 @@
+// Run with node tests/test_three_review.mjs /path/to/take-folder (three + playwright installed).
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+// A fresh KREELUX_TEST_DIR retains the validated fixture for test_three_handoff.py.
+const keep = process.env.KREELUX_TEST_DIR;
+const root = keep ? resolve(keep) : mkdtempSync(join(tmpdir(), 'kreelux-review-'));
+if (keep) mkdirSync(root);
+const script = fileURLToPath(new URL('../scripts/three_review.mjs',import.meta.url));
+const take = {
+    title:'Café </script> & Friends', fps:24, width:1920, height:1080, start:1, end:8,
+    glb:'test.glb', controls:['Rig'], shots:[{id:'S01',start:1,end:3,camera:'Main Camera'}, {id:'S02',start:4,end:8,camera:'Second Camera'}],
+    marks:[{frame:4,label:'</script><script>throw 1</script>'}]
+};
+
+function fixture(animated=true) {
+    // One fixed triangle and two cameras mounted on the same animated parent.
+    const binary = Buffer.from(new Float32Array([
+        0, 7/24, -.75,0,0, .75,0,0, -.36,-.7,-3, .36,-.7,-3, 0,.7,-3
+    ]).buffer);
+    const data = {
+        asset:{version:'2.0'}, scene:0, scenes:[{nodes:[0,3]}],
+        nodes:[{name:'Rig', children:[1,2]}, {name:'Main Camera',camera:0},
+               {name:'Second Camera',camera:0,translation:[-.75,0,0]}, {mesh:0}],
+        cameras:[{type:'perspective', perspective:{yfov:1,znear:.1,zfar:50}}],
+        meshes:[{primitives:[{attributes:{POSITION:2},material:0}]}],
+        extensionsUsed:['KHR_materials_unlit'],
+        materials:[{extensions:{KHR_materials_unlit:{}},pbrMetallicRoughness:{baseColorFactor:[1,0,0,1]}}],
+        buffers:[{byteLength:binary.length}],
+        bufferViews:[[0,8],[8,24],[32,36]].map(([byteOffset,byteLength])=>({buffer:0,byteOffset,byteLength})),
+        accessors:[
+            {bufferView:0,componentType:5126,count:2,type:'SCALAR',min:[0],max:[7/24]},
+            {bufferView:1,componentType:5126,count:2,type:'VEC3'},
+            {bufferView:2,componentType:5126,count:3,type:'VEC3',min:[-.36,-.7,-3],max:[.36,.7,-3]}
+        ],
+        animations:[{channels:[{sampler:0,target:{node:0,path:'translation'}}],
+                     samplers:[{input:0,output:1,interpolation:'LINEAR'}]}]
+    };
+    if (!animated) {
+        delete data.animations;
+        data.extensionsUsed.push('KHR_lights_punctual');
+        data.extensions={KHR_lights_punctual:{lights:[{type:'directional'},{type:'spot'},{type:'point'}]}};
+        for (const [light,name] of ['Winter Sun','Spot','Point'].entries()) {
+            data.scenes[0].nodes.push(data.nodes.length);
+            data.nodes.push({name,extensions:{KHR_lights_punctual:{light}}});
+        }
+    }
+    const json = JSON.stringify(data);
+    const header = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4));
+    const ints = (...v)=>Buffer.from(new Uint32Array(v).buffer);
+    return Buffer.concat([ints(0x46546c67,2,28+header.length+binary.length,header.length,0x4e4f534a),
+                          header,ints(binary.length,0x004e4942),binary]);
+}
+
+function run(changes, ...args) {
+    writeFileSync(join(root,'take.json'),JSON.stringify({...take,...changes}));
+    return spawnSync(process.execPath,[script,'take.json','review.html', ...args],{cwd:root,encoding:'utf8'});
+}
+try {
+    symlinkSync(resolve(process.argv[2] || '.', 'node_modules'),join(root,'node_modules'),'dir');
+    writeFileSync(join(root,'test.glb'),fixture());
+    const [a,b] = take.shots;
+    for(const [edit,error] of [
+        [{fps:23.98}, /fps/],
+        [{width:1082}, /raster/],
+        [{end:1}, /range/],
+        [{shots:[a,{...b,start:5}]}, /contiguous/],
+        [{shots:[a,{...b,start:3}]}, /contiguous/],
+        [{shots:[a,{...b,camera:'Absent'}]}, /camera/i],
+        [{end:9,shots:[a,{...b,end:9}]}, /duration/i],
+        [{marks:[{frame:9,label:'Past end'}]}, /mark/i]
+    ]) assert.match(run(edit).stderr,error);
+    writeFileSync(join(root,'static.glb'),fixture(false));
+    const design = {glb:'static.glb',width:640,height:360,marks:[{frame:6,label:'Detail'}]};
+    assert.match(run(design).stderr,/clip/);
+    assert.match(run(design,'--views','views').stderr,/design/);
+    assert.match(run(design,'--design','--frames','frames').stderr,/design/);
+    assert.match(run(design,'--design','--reference','world.ndjson').stderr,/design/);
+    assert.match(run({...design,shots:[a,{...b,camera:'Absent'}]},'--design').stderr,/camera/i);
+    const single = run({...design,end:1,shots:[{...a,end:1}],marks:[]},'--design');
+    assert.equal(single.status,0,single.stderr);
+    rmSync(join(root,'review.html'));
+    const lighting={shadowKeys:['Winter Sun','Spot'],shadowSpan:12};
+    for (const edit of [{shadowKeys:['Point']},{shadowKeys:['Missing']},{shadowKeys:['Rig']},
+                        {shadowKeys:['Spot','Spot']},{shadowSpan:0}]) {
+        assert.match(run({...design,...edit},'--design').stderr,/shadow/i);
+    }
+    const stills = run({...design,...lighting},'--design','--views','views');
+    assert.equal(stills.status,0,stills.stderr);
+    const stillNames = readdirSync(join(root,'views')).sort();
+    assert.deepEqual(stillNames,['000001.png','000004.png','000006.png','views.json']);
+    const receipt=JSON.parse(readFileSync(join(root,'views','views.json')));
+    assert.equal(receipt.authored_lights,true);
+    assert.deepEqual(receipt.shadowKeys,lighting.shadowKeys);
+    assert.equal(receipt.shadowSpan,lighting.shadowSpan);
+    assert.deepEqual(receipt.views.map(v=>v.camera),[a.camera,b.camera,b.camera]);
+    assert.notEqual(receipt.views[0].sha256,receipt.views[1].sha256);
+    assert.equal(receipt.views[1].sha256,receipt.views[2].sha256);
+    const image=readFileSync(join(root,'views','000004.png'));
+    assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],[640,360]);
+    rmSync(join(root,'review.html'));
+    const camera = run({...design,glb:'test.glb'},'--design','--views','camera');
+    assert.equal(camera.status,0,camera.stderr);
+    const moving=JSON.parse(readFileSync(join(root,'camera','views.json')));
+    assert.notEqual(moving.views[1].sha256,moving.views[2].sha256);
+    rmSync(join(root,'review.html'));
+    const valid = run({},'--frames','frames','--reference','world.ndjson');
+    assert.equal(valid.status,0,valid.stderr);
+    assert.doesNotMatch(readFileSync(join(root,'review.html'),'utf8'), /<script>throw 1/);
+    const names = readdirSync(join(root,'frames')).filter(n=>n.endsWith('.png')).sort();
+    assert.deepEqual(names,Array.from({length:8},(_,i)=>'00000'+(i+1)+'.png'));
+    const [header,...rows]=readFileSync(join(root,'world.ndjson'),'utf8').trim().split('\n').map(line=>JSON.parse(line));
+    assert.deepEqual(header.names,['Rig','Main Camera','Second Camera']);
+    assert.deepEqual(rows.map(row=>row.camera),take.shots.flatMap(s=>Array(s.end-s.start+1).fill(s.camera)));
+    const capture=JSON.parse(readFileSync(join(root,'frames','capture.json')));
+    assert.deepEqual(Object.keys(capture.frames),names);
+    const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
+    assert.equal(capture.take_sha256,sha(readFileSync(join(root,'take.json'))));
+    assert.equal(capture.glb_sha256,sha(readFileSync(join(root,take.glb))));
+    const images=names.map(n=>readFileSync(join(root,'frames',n)));
+    for(const png of images) assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[480,270]);
+    assert.deepEqual(Object.values(capture.frames),images.map(sha));
+    assert.equal(new Set(images.map(sha)).size,8);
+    assert.notEqual(run({}).status,0);
+    if(!keep) rmSync(join(root,'review.html'));
+    assert.notEqual(run({},'--frames','frames').status,0);
+    console.log('PASS: static and animated design views, clip, routes, unsafe text, frame range, capture, dimensions, overwrite guards');
+} finally {
+    if(!keep) rmSync(root,{force:true,recursive:true});
+}
