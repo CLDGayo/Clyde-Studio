@@ -124,7 +124,7 @@ Read [Three.js design](references/three-animation.md#build-and-show-the-design) 
 
 > I’ll reuse approved characters, model new cast and wardrobe in Three.js and show the cast from three angles.
 
-Preserve the [approved Roblox look](references/blender.md#default-character-look) and Clyde’s identity. Create or fit characters, hair, wardrobe, accessories, expressions and joints in editable Three.js modules. Select reactions from the [120-face cast library](references/three-animation.md#choose-and-stage-faces) by story beat and stage only the chosen IDs. Keep each returning actor’s default face and existing selectors. Verify dressed motion limits, sockets, shoes, local facing and expressions. Show front, three-quarter and rear WebGL views. Save the approved cast, bindings, sources and reusable profiles.
+Preserve the [approved Roblox look](references/blender.md#default-character-look) and Clyde’s identity. Create or fit characters, hair, wardrobe, accessories, expressions and joints in editable Three.js modules. Select reactions from the [120-face cast library](references/three-animation.md#choose-and-stage-faces) by story beat and stage only the chosen IDs. Keep each returning actor’s default face and existing selectors. Verify dressed motion limits, sockets, shoes, local facing and expressions. Export each character to the [live preview](references/three-animation.md#live-preview) as soon as it is loaded or built, before its views. Show front, three-quarter and rear WebGL views. Save the approved cast, bindings, sources and reusable profiles.
 
 ### Step 6 — Build the World and Props in Three.js
 
@@ -132,7 +132,7 @@ Read [World backgrounds](references/world-backgrounds.md), [Three.js design](ref
 
 > I’ll model the locations and props in Three.js and show the wide views, close details and story sightlines.
 
-Use the [primary visual references](references/world-backgrounds.md#primary-visual-references). Build terrain, buildings, props, signs and background life in Three.js with detailed geometry and physically based materials. Check scale, support, clearance, grip points, hinges, sightlines, occupancy and triangle budgets against the dressed cast. [Show each location and the assets](references/world-backgrounds.md#review-the-built-assets) at their largest planned screen size in Three.js. Verify the cast is unchanged.
+Use the [primary visual references](references/world-backgrounds.md#primary-visual-references). Build terrain, buildings, props, signs and background life in Three.js with detailed geometry and physically based materials. Check scale, support, clearance, grip points, hinges, sightlines, occupancy and triangle budgets against the dressed cast. Export each location and prop group to the live preview as it is built. [Show each location and the assets](references/world-backgrounds.md#review-the-built-assets) at their largest planned screen size in Three.js. Verify the cast is unchanged.
 
 ### Step 7 — Stage Cameras and Lighting in Three.js
 
@@ -140,7 +140,7 @@ Read [Three.js Checkpoint 1](references/three-animation.md#checkpoint-1-in-three
 
 > I’ll stage the camera moves, lighting and effects in Three.js and show the Checkpoint 1 views.
 
-Author the real lens, motion, focus intent, lighting, atmosphere and effects cues in Three.js. Evaluate visibility and camera clearance at the planned action extremes and [narration cues](references/animation-and-collisions.md#check-what-changes-on-screen). **Checkpoint 1 is mandatory before Step 8.** Show WebGL wide views, asset and sign crops and three cast angles under the planned light. Resolve failed or missing evidence. Preserve this exact Three.js scene revision.
+Author the real lens, motion, focus intent, lighting, atmosphere and effects cues in Three.js. Export each camera and light pass to the live preview as it is made. Evaluate visibility and camera clearance at the planned action extremes and [narration cues](references/animation-and-collisions.md#check-what-changes-on-screen). **Checkpoint 1 is mandatory before Step 8.** Show WebGL wide views, asset and sign crops and three cast angles under the planned light. Resolve failed or missing evidence. Preserve this exact Three.js scene revision.
 
 ### Step 8 — Animate the Whole Video in Three.js
 
