@@ -26,7 +26,7 @@ Use the locked audio, raster, FPS, full inclusive range and [five linked tables]
 
 ## Live preview
 
-From Step 4 through Step 10, keep a live view open so the user can watch the build and correct it in chat (user, 2026-12-18). [`three_live.mjs`](../scripts/three_live.mjs) serves the newest complete `.glb` under the project folder on 127.0.0.1. Every open page reloads within a second of each export and keeps the viewer's orbit, camera and frame. It shows the file, version, update time, triangle count and camera, with a shot-camera menu in 9:16, play and a frame scrubber.
+From Step 4 through Step 10, keep a live view open so the user can watch the build and correct it in chat (user, 2026-12-18). [`three_live.mjs`](../scripts/three_live.mjs) serves the newest complete `.glb` under the project folder on 127.0.0.1. Every open page reloads within a second of each export and keeps the viewer's orbit, camera and frame. The page has a **SCENE** list of the parts on screen, **WIRE / CLAY / MATERIAL / LIGHT** view buttons, **1 SHAPES · 2 MATERIALS · 3 LIGHT · 4 MOTION** progress chips, a ground grid and an X/Y/Z axis badge. The top bar shows the version, update time and triangle count. The bottom bar has a shot-camera menu in 9:16, play and a frame scrubber.
 
 ```sh
 K="$HOME/.codex/skills/kreelux/scripts"
@@ -34,6 +34,7 @@ node "$K/three_live.mjs" "EPISODE/04_three" --port 5174   # background; one per 
 ```
 
 - In the Claude desktop app, open `http://127.0.0.1:5174` in the browser pane (for example `preview_start` with that URL) and bring it forward so the user sees it. Elsewhere, including Codex, give the user the link.
+- Label the build so the list reads like the code. Set `group.userData.builder = 'buildDeck()'` on each group a build function makes; repeats such as `Gull_1`…`Gull_5` show as one row `×5`. Set `scene.userData.stage` to `shapes`, `materials`, `light` or `motion` as the step moves on; without it the chips guess from the content. The view follows the stage — CLAY for shapes, MATERIAL for materials, LIGHT after that — until the user picks a view. Clicking a row outlines and frames that part; `›` opens a group.
 - Export a GLB after each meaningful change: a new character, a fitted costume, a building, a prop group, a camera or light pass. Use the usual settings (binary, `onlyVisible: false`, embedded textures) and a fixed path such as `live/design.glb`. In Step 8 only the coordinator exports, to `live/anim.glb`, after each finished shot block. Both are views only, separate from the review takes and the one complete GLB.
 - After each export, look at the page yourself. Take a screenshot from the relevant shot camera or orbit view, and read `window.__live` for the loaded version. Say in one line what changed. This is a quick look, not a review round: log any defect you see.
 - Treat a correction the user types while watching as direction for the current step. In Steps 5–7 apply it before moving on. In Step 8 log it by shot, frame and code and keep animating, unless the user asks for it now. In Step 9 record it as part of the user's assessment. In Step 10 add it to the current round's repair ledger; it does not start a new round. Record each one in `qa/review_log.md`.
