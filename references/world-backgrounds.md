@@ -15,6 +15,12 @@ During Steps 5–8, stage the modules below from the installed scripts folder wi
 
 Use `crew.update(seconds)` before every rendered frame. Bake the returned animated controls. Test the grip offsets against the line, the ground under the shoes, and actual mesh clearance. The built-in `measure()` checks local shoe bounds, distance to the rope segment and center spacing. Inspect the moving scene for collisions and screen occlusion too. Match crowd density, distinct silhouettes, tasks, street detail and horizon depth in at least two wide views. Count what is visible separately from what is instantiated. Check terrain boundaries on the whole route, especially after a camera turn. Run `node tests/test_work_crew.mjs TAKE_DIRECTORY` from the skill folder.
 
+### Coastal detail and action
+
+Copy littoral_detail.mjs and landscape.mjs alongside coastal_escarpment.mjs. The cliff calls coastBackdrop for continuous distant land. Check both ends through the moving camera. From littoral_detail use promenadeQueue(T,parent,{spans,seed}) with local Z interval pairs. Call the result’s update(seconds,cheer) each frame. Count visible people and inspect lane separation. Its count describes instantiated figures. Use wardrobe(T,seed) to obtain a material factory taking a color and cotton, skin or brass.
+
+Call tidalDetail(T,floor,actors) once on an intertidal floor. Run its callback with seconds and camera after posing the nearest supporting actors. The default SandRunnels mesh and root, legL, legR rig convention use foot markers 0.738 m below the leg pivots. Adapt for other proportions. Up to eight feet influence surface ripples. For a crest use wave({T}) from breaking_wave.mjs. Add the group, scale its 200 m span to the shot, animate the group path and call group.userData.update(seconds). The four surfaces model the face, lip, foam and wash. Verify contact and shore timing separately. This is procedural water.
+
 ## Primary visual references
 
 The user approved two primary Cycles stills on 2026-12-14. Open the relevant image when planning the setting or entering set building or lighting directly. Use both in mixed scenes. For a lakeside town, match the buildings, dock and boats to City Crossing and the lake, shore, trees and distant mountains to Glacial Shore. Light the whole view with one consistent sky, key direction, exposure and story time.

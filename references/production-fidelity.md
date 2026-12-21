@@ -41,6 +41,8 @@ Stage the applicable modules from `scripts/` alongside the editable Three.js sce
 
 For icy environments, detailed rigs, refractive surfaces and near-vertical views, see the [winter checks](winter-reconstruction.md). Keep camera measurements, geometry tests and the viewed movie distinct.
 
+Use [camera and grade calibration](reference-calibration.md) for supplied reference reconstructions. Compare all shots against the previous version, including regressions. Use the [scene transfer diagnostic](scene-transfer.md) to inspect dense crowds, deformed surfaces and particles at the existing handoff. Reopening a sample cannot establish a full film match.
+
 ## Scoring
 
 Use [fidelity_score.py](../scripts/fidelity_score.py) for reference comparisons. The weights are world 15, cast 10, motion 20, physics 10, camera 15, lighting 10, storytelling 10, audio 5 and editing 5. Run `python3 scripts/fidelity_score.py review.json` against a fresh review record. Start with an empty checks object to print all measurable criteria. For each inspected criterion add the status, finding and paths to the actual evidence relative to the JSON folder.

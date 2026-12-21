@@ -29,20 +29,36 @@ export function skaters(k){
    function stroke(x,y,b,c,d,e){a.beginPath();a.moveTo(x,y);a.quadraticCurveTo(b,c,d,e);a.stroke()}
    function ellipse(x,y,w,h,f=false){a.beginPath();a.ellipse(x,y,w,h,0,0,P*2);f?a.fill():a.stroke()}
    for(const s of [-1,1]){
-    const x=256+s*88,y=141;
-    if(state==='blink'||state==='sleep')stroke(x-59,y+8,x,y+(state==='sleep'?34:-29),x+59,y+7);
+    const x=256+s*(granny?78:88),y=granny?165:141;
+    if(state==='blink'||state==='sleep'||state==='laugh')stroke(x-46,y+7,x,y+(state==='sleep'?35:-38),x+46,y+7);
     else{
-     ellipse(x,y,65,state==='shock'?82:63);ellipse(x-4,y+1,9,12,true);
-     if(granny){a.lineWidth=5;ellipse(x+4*s,y,88,85);stroke(x+84*s,y-10,x+122*s,y-21,x+166*s,y-6)}
+     const rx=granny?39:state==='angry'?59:62,ry=granny?36:state==='angry'?46:state==='shock'?78:61;
+     if(!granny){a.fillStyle='#eeeef0';ellipse(x,y,rx,ry,true);a.fillStyle='#100e15'}
+     ellipse(x,y,rx,ry);ellipse(x-s*4,y+(granny?6:2),granny?7:10,granny?8:11,true);
+     a.fillStyle='#fefefe';ellipse(x-s*4-2,y+(granny?4:-1),3,3,true);a.fillStyle='#100e15';
+     if(granny){
+      a.lineWidth=8;ellipse(x,y,59,54);
+      stroke(x+58*s,y-7,x+103*s,y-22,x+160*s,y-26);
+      if(s>0)stroke(237,y-8,256,y-20,275,y-8);
+      a.fillStyle='rgba(171,213,227,.36)';ellipse(x,y,54,49,true);
+      a.fillStyle='rgba(255,255,255,.7)';ellipse(x-23,y-19,14,9,true);
+      a.fillStyle='#100e15';
+     }
     }
     a.lineWidth=11;
     if(['angry','sad','shock','shout'].includes(state)){
       const z=state==='angry'?-1:1;
-      stroke(x-66*s,45-z*14,x+6*s,39,x+68*s,46+z*17);
+      const h=granny?78:45;
+      stroke(x-66*s,h-z*19,x+6*s,h-6,x+68*s,h+23*z);
     }a.lineWidth=8;
    }
    if(state==='shout'||state==='laugh'){
-     a.beginPath();a.ellipse(256,276,52,49,0,0,P*2);a.fill();a.fillStyle='#cb646d';ellipse(256,300,34,14,true);
+     if(state==='laugh'){
+       a.beginPath();a.moveTo(210,221);a.quadraticCurveTo(254,228,256,251);a.quadraticCurveTo(270,228,302,221);
+       a.quadraticCurveTo(297,297,256,313);a.quadraticCurveTo(215,300,210,221);a.fill();
+     }else{
+       a.beginPath();a.ellipse(256,276,56,51,0,0,P*2);a.fill();a.fillStyle='#cb646d';ellipse(256,300,34,14,true);
+     }
    }else if(state==='shock')ellipse(256,278,22,27,true);
    else stroke(224,274,256,274+(state==='happy'?39:state==='sad' ||state==='angry'?-20:4),288,274);
   });
@@ -88,6 +104,11 @@ export function skaters(k){
    bevel(tail,wool,0,-.284,0,.125,.575,.066);
    tail.rotation.x=.32;body.userData.tail=tail;
   }
+  if(sis){
+   bevel(torso,white,0,.622,.197,.704,.127,.035,.011);
+   bevel(torso,cloth(red),0,.701,0,.533,.097,.39);
+   for(const d of [-1,1])box(torso,0x790e21,d*.317,.249,.185,.014,.362,.012);
+  }
   if(gram){
    for(let s of [-1,1])box(torso,cloth(0x307055),s*.188,.54,.241,.533,.198,.05,0,0,s*.53);
    bevel(torso,cloth(0x39845d),0,.605,0,1.35,.229,.49,.066);
@@ -112,7 +133,7 @@ export function skaters(k){
    const boot=hero?0x96598c:gram?0xdcd4bc:0x1a1c26;
    bevel(leg,boot,0,-.609,.01,.351,.135,.398);
    if(hero)ball(leg,0x884782,0,-.608,.186,.282,.091,.049);
-   if(sis)for(let j=0;j<2;j++)box(leg,white,0,-.48-j*.042,0,.355,.019,.371);
+   if(sis)for(let j=0;j<2;j++)box(leg,white,0,-.531-j*.026,.203,.125,.011,.009,0,0,j?.18:-.18);
    box(leg,gram?0xf1e7d4:0x212330,0,-.679,.01,.348,.029,.398);
    box(leg,0x828b9c,0,-.716,0,.024,.048,.415);
    feet.push(leg);
@@ -120,23 +141,32 @@ export function skaters(k){
   if(bib!=null){
    const mat=bibFace(bib);
    for(const s of [-1,1]){
-    const panel=make(torso,new T.PlaneGeometry(.65,.505),mat,0,.343,s*(s>0?.292:.316));
+    const panel=make(torso,new T.PlaneGeometry(sis?.451:.56,sis?.336:.431),mat,0,.346,s*(sis?.222:s>0?.292:.316));
     panel.rotation.y=s===1?0:P;
    }
   }
   batch(torso);
   if(!shapes.has('head'))shapes.set('head',new T.LatheGeometry([[.001,-.288],[.224,-.288],[.254,-.28],[.277,-.246],[.286,-.203],[.286,.216],[.274,.254],[.238,.286],[.001,.29]].map(v=>new T.Vector2(...v)),36));
-  make(head,shapes.get('head'),tone,0,0,0);
+  const scaleXZ=lead?.946:1;
+  make(head,shapes.get('head'),tone,0,0,0,scaleXZ,.977,scaleXZ);
   const decal=make(head,new T.CylinderGeometry(.2874,.2874,.394,32,1,true,-.986,1.972),new T.MeshBasicMaterial({map:faceMap('neutral',gram),alphaTest:.34}),0,-.002,0);
-  decal.castShadow=false;
+  decal.scale.set(scaleXZ,.954,scaleXZ);decal.castShadow=false;
   let expression='neutral';function face(s){if(expression!==s){decal.material.map=faceMap(s,gram);expression=s}}
   if(sis||gram||!lead){
    const cap=gram?0x994151:sis?0xf1ddd3:colors[(i+9)%16],hair=sis?0x361c1c:gram?0xa6a5a6:0x512f24;
    ball(head,hair,0,.026,-.148,.636,.635,.389);
    for(const s of [-1,1])ball(head,hair,s*.256,.049,-.014,.092,.451,.204);
-   if(sis)for(const s of [-1,1])bevel(head,hair,s*.166,-.133,-.294,.242,.685,.178,.076);
+   if(sis)for(const s of [-1,1]){
+    bevel(head,hair,s*.166,-.089,-.243,.242,.449,.178,.076);
+    for(let i=0;i<6;i++)ball(head,hair,s*(.184+.033*Math.cos(i*P)),-.166-i*.064,-.309-.023*i,.132-.009*i,.106,.106);
+    bevel(head,cloth(red),s*.186,-.533,-.421,.115,.041,.078,.015);
+   }
    make(head,new T.CylinderGeometry(.303,.329,.15,28),cloth(cap),0,.238,0);
-   if(sis||gram)ball(head,cloth(cap),0,.304,0,.593,.05,.591);
+   if(sis||gram){
+    ball(head,cloth(cap),0,.291,0,.605,gram?.237:.093,.604);
+    const thread=cloth(gram?0xb4777d:0xd3beb5);
+    for(let j=0;j<3;j++)make(head,new T.TorusGeometry(.328-.007*j,.003,4,36),thread,0,.173+j*.042,0,1,1,1,P/2);
+   }
    if(sis)make(head,new T.CylinderGeometry(.33,.331,.034,32),red,0,.19,0);
    else if(!gram&&i%3===0)ball(head,white,0,.349,0,.148,.132,.148);
   }

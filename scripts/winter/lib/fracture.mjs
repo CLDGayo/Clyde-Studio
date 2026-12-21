@@ -25,9 +25,10 @@ export function fracture(k,{seed=58,center=-20,spacing=11,corridor=false}={}){
  }
  const map=new T.CanvasTexture(atlas);map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
  const m=surface.material,U=m.uniforms;
- Object.assign(U,{faults:{value:map},breaks:{value:0},timeSec:{value:0},mainFault:{value:center},bridge:{value:corridor?1:0}});
- m.fragmentShader='uniform sampler2D faults;uniform float timeSec,breaks,mainFault,bridge;\n'+m.fragmentShader.replace('#include <tonemapping_fragment>',`
+ Object.assign(U,{faults:{value:map},breaks:{value:0},timeSec:{value:0},advance:{value:0},mainFault:{value:center},bridge:{value:corridor?1:0}});
+ m.fragmentShader='uniform sampler2D faults;uniform float timeSec,breaks,mainFault,bridge,advance;\n'+m.fragmentShader.replace('#include <tonemapping_fragment>',`
  vec2 cell=vec2(x.x,-(x.y-mainFault))/128.+.5;
+ cell+=(texture2D(grain,x*.039).gr-.5)*.008;
  float open=texture2D(faults,cell).r;
  float channel=abs(x.x)-7.8+1.5*q.r;
  float clearway=mix(0.,1.-smoothstep(-.5,.7,channel),bridge);
@@ -36,7 +37,7 @@ export function fracture(k,{seed=58,center=-20,spacing=11,corridor=false}={}){
  float arc=1.-smoothstep(.032,.22,edge);
  float pass=1.-smoothstep(-.9,1.,x.x+26.-timeSec*21.);
  float first=pass*arc;
- float width=breaks*(.4+.64*q.r);
+ float width=breaks*(.35+.76*q.r);
  float split=max(first,open*width*(1.-clearway*.81));
  float shine=pow(abs(sin(2.77*channel+q.r*11.-.27*timeSec)),9.)*q.b;
  float side=bridge*exp(-pow(abs(channel-3.)*.153,2.))*shine;
@@ -53,6 +54,13 @@ export function fracture(k,{seed=58,center=-20,spacing=11,corridor=false}={}){
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.81,.91,1.),rim);
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.002,.014,.028)+q.b*vec3(.01,.032,.057),trench);
  gl_FragColor.a=max(gl_FragColor.a,rim*.96);
+ // Slush pushed into banks on both sides of the moving pod.
+ float delta=(x.y-advance-41.)/4.17;
+ float crest=pow(.5+.5*cos(delta*6.283+q.g*1.8+sin(x.x*2.3)*.24),4.);
+ float wet=bridge*exp(-pow(abs(channel-1.)*.21,2.))*smoothstep(-50.,-48.,delta)*(1.-smoothstep(.2,1.,delta));
+ float sheet=texture2D(grain,x*.16+vec2(.0,timeSec*.14)).r;
+ gl_FragColor.rgb+=vec3(.69,.87,.98)*(.48*crest+.24)*wet*sheet;
+ gl_FragColor.a=max(gl_FragColor.a,wet*(.39+crest*.46));
  #include <tonemapping_fragment>`);
  m.needsUpdate=true;
  const slab=group(scene,0,0,center);slab.name='JUNO_LoadSupport';
@@ -76,10 +84,38 @@ export function fracture(k,{seed=58,center=-20,spacing=11,corridor=false}={}){
    const pos=profile(r(),1);const o=mesh(T,slab,'Ice chip',spray,mt);
    o.position.set(pos[0],-.051,pos[2]);o.scale.set(.065+r()*.17,.094,r()*.27);
   }
-  const core=mesh(T,scene,'Subsurface current',new T.CircleGeometry(6.14,66),new T.MeshBasicMaterial({color:0x062436,side:T.DoubleSide}));
-  core.rotation.x=-P/2;core.position.set(0,-1.36,center);
+   
  }
- return {slab,update(t,amount,tilt=0,lift=0){
+ // Elliptic wave packets rise in the open annulus as the whale thrusts
+ // and the slab rocks. The contact slab and deck stay on their true planes.
+ const pool=corridor?null:patch(T,143,22,(u,v)=>{
+    const angle=2*P*u,rad=3.92+v*2.91;
+    return [rad*C(angle),0,rad*S(angle),new T.Color(0x0a3550)];
+ });
+ if(pool){
+   const wake=mesh(T,scene,'Moving water in fracture',pool,new T.MeshStandardMaterial({
+     vertexColors:true,side:T.DoubleSide,roughness:.18,transparent:true,opacity:.81,depthWrite:false
+   }));
+   wake.position.z=center;wake.renderOrder=0;wake.frustumCulled=false;
+ }
+ function surge(t,amount,tilt,lift){
+   if(!pool)return;
+   const pos=pool.getAttribute('position'),c=pool.getAttribute('color');
+   for(let i=0;i<pos.count;i++){
+     const x=pos.getX(i),z=pos.getZ(i),r=Math.sqrt(x*x+z*z);
+     const phase=(r-5.2)*8.3-t*7.2+.74*S(x*2.8)+.62*C(z*3.1);
+     const heave=Math.exp(-1.65*Math.abs(r-5.15));
+     const amp=(.077+Math.abs(tilt)*.22+lift*.34)*heave;
+     const wave=S(phase)*.66+.34*C(phase*1.8+t*.67);
+     const foam=heave*(.21+ease((wave-.15)*1.8)*.79)*(.63+.36*S(x*23+z*8+t));
+     pos.setY(i,-.19-.62*(1-amount)+wave*amp+.54*lift*heave);
+     c.setXYZ(i,.009+.65*foam,.079+.74*foam,.128+.8*foam);
+   }
+   pos.needsUpdate=c.needsUpdate=true;pool.computeVertexNormals();
+ }
+ return {slab,update(t,amount,tilt=0,lift=0,advance=0){
+  U.advance.value=advance;
+  surge(t,amount,tilt,lift);
   U.timeSec.value=t;U.breaks.value=clamp(amount);slab.rotation.x=tilt;slab.position.y=lift;
   slab.visible=amount>.04;slab.scale.setScalar(Math.min(1,amount*1.25));
  }};

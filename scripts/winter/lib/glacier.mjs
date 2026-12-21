@@ -28,14 +28,17 @@ export function iceSheet(T,scene,{radius=990,seed=54,night=false}={}){
   vec2 x=world.xz;
   vec3 q=texture2D(grain,x*.024).rgb;
   vec3 v=normalize(cameraPosition-world);
-  float grazing=pow(1.-abs(v.y),1.17);
-  float frost=texture2D(scuffs,x/16.).r;
-  vec3 lit=texture2D(tDiffuse,vUv.xy/vUv.w+(q.rg-.5)*.00091).rgb;
-  vec3 base=mix(vec3(.004,.013,.031),vec3(.048,.124,.194),q.r*q.r);
-  float ref=mix(.085,.85,grazing);
+  float grazing=pow(max(0.,1.-abs(v.y)),1.23);
+  vec3 fine=texture2D(grain,x*.171+q.gr*.058).rgb;
+  float milky=smoothstep(.42,.85,.53*q.r+.26*fine.r+.21*q.g);
+  float frost=texture2D(scuffs,x/16.).r*(.59+.45*fine.g);
+  float fleck=pow(max(0.,fine.b),16.); 
+  vec3 lit=texture2D(tDiffuse,vUv.xy/vUv.w+(q.rg-.5)*(.0011+.0019*milky)+(fine.gr-.5)*.0006).rgb;
+  vec3 base=mix(vec3(.009,.026,.045),vec3(.054,.155,.204),q.r*q.r);
+  float ref=mix(.104,.76,grazing)*(1.-.28*milky);
   vec3 tone=mix(base*sunlit,lit,ref);
-  tone+=sunlit*vec3(.79,.91,1.)*(frost*.69+max(0.,q.b-.86)*.29)*(1.-grazing*.79);
-  gl_FragColor=vec4(tone,clamp(  .28+.67*grazing+frost*.94,.31,.995));
+  tone+=sunlit*vec3(.79,.91,1.)*(frost*.78+milky*(.043+.041*fine.g)+fleck*.021)*(1.-grazing*.65);
+  gl_FragColor=vec4(tone,clamp(.319+.58*grazing+frost*.88+.188*milky,.34,.96));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`;
@@ -45,7 +48,7 @@ export function iceSheet(T,scene,{radius=990,seed=54,night=false}={}){
  surf.material.transparent=true;surf.material.depthWrite=false;surf.renderOrder=-2;surf.rotation.x=-p/2;surf.name='IceReflection';scene.add(surf);
  const water=patch(T,172,173,(u,v)=>{
    const x=radius*(2*u-1),z=radius*(1-2*v);
-   const col=new T.Color(night?0x02121a:0x05172c).lerp(new T.Color(night?0x043646:0x067ca1),ease(n(x*.021,z*.024)*1.33-.21));
+   const col=new T.Color(night?0x02121a:0x043147).lerp(new T.Color(night?0x043646:0x0882a3),ease(n(x*.021,z*.024)*1.33-.21));
    return [x,-13.1+.51*n(x,z),z,col,x/135,z/131];
  });
  mesh(T,scene,'Deep sound',water,new T.MeshBasicMaterial({vertexColors:true,map:tex}));return surf;
@@ -63,14 +66,14 @@ export function winterWorld(k,mode='day',{ice=true,seed=158,mountains=true}={}){
    const color=night?[20,30,51]:dusk?[222,174,151]:[175,186,211];
    const zen=night?[5,9,24]:dusk?[74,83,116]:[83,117,168];
    let b=color[j]*(1-a)+zen[j]*a;
-   b+=(night?[30,41,58][j]:[236,241,255][j]*l+17-b)*cloud*(night?.31:.77);
+   b+=(night?[30,41,58][j]:[223,234,249][j]*l+12-b)*cloud*(night?.24:.71);
    return b+(night?star:sun*(dusk?140:68));
   });
  },false);
  const dome=new T.SphereGeometry(924,72,46);dome.scale(-1,1,1);
  mesh(T,scene,'Sky',dome,new T.MeshBasicMaterial({map:skyMap,fog:false}));
  const fog=night?0x111a2a:dusk?0xffdfc1:0xdfebf7;
- scene.background=new T.Color(fog);scene.fog=new T.FogExp2(fog,night?.0048:.00227);
+ scene.background=new T.Color(fog);scene.fog=new T.FogExp2(fog,night?.0056:.0031);
  if(mountains)for(let i=0;i<2;i++){
   const rad=475+97*i;
   const g=patch(T,528,12,(u,v)=>{

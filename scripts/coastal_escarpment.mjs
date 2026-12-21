@@ -1,5 +1,6 @@
 // Procedural, Y-up cliff street. All measured offsets are relative to the rail.
 // Change the lift spacing, rock height and seed to adapt the same topology.
+import {coastBackdrop} from './littoral_detail.mjs';
 import {field,patch,randomStream,paintedMap,sceneryBatch,mesh,ease} from './landscape.mjs';
 
 export function coastalEscarpment(T,parent,{height=39,spacing=19,first=-10.8,seed=888,works=true,water=true,
@@ -19,14 +20,15 @@ export function coastalEscarpment(T,parent,{height=39,spacing=19,first=-10.8,see
   const b=164+55*layer+23*q+40*grain-46*seam-41*split+22*(r()-.5);
   return [b,b-5,b-10];
  });
- const surf=material('FossilRock',{map:rock,side:T.DoubleSide,vertexColors:true,roughness:.84});
+ const surf=material('FossilRock',{map:rock,bumpMap:rock,bumpScale:.058,side:T.DoubleSide,vertexColors:true,roughness:.74});
+ coastBackdrop(T,root,{height,seed:seed+1});
  // Smooth bays alternate with sharp undercuts. At ladders recess the face
  // to leave a clear climbing corridor for the entire height of the rock.
  const heightX=(z,d)=>{
   const a=Math.max(d,0),phase=(z-first)/spacing;
   const margin=ease((Math.abs(phase-Math.round(phase))*spacing-1.4)/2.5);
   const b=1.18+5.4*a/height;
-  const shift=n(z*.12,a*.047),strata=.18*Math.cos(a*2.43+shift)+.34*Math.sin(a*.91+shift)+.45*n(z*.24,a*.88);
+  const shift=n(z*.12,a*.047),strata=.13*Math.cos(a*2.43+shift)+.26*Math.sin(a*.91+shift)+.66*n(z*.24,a*.88)+.171*n(z*1.79,a*1.67);
   const fault=Math.sin(z*.263+.36)+.61*Math.cos(z*.74-1.24)+.32*n(.88*z,.27*a);
   return -b-margin*(strata+.28+fault*.75)*ease(a/1.12)-ease((-z-234)/130)*23;
  };
@@ -34,10 +36,10 @@ export function coastalEscarpment(T,parent,{height=39,spacing=19,first=-10.8,see
    const g=patch(T,steps,levels,(u,v)=>{
     const z=start+u*(end-start),d=v*(height+1.37),x=heightX(z,d);
     const a=n(.36*z+.14*d,.093*d),b=n(.068*z,1.04*d+.34*a);
-    const c=col(0xb48259).lerp(col(0xe9c18e),.26+.58*n(.054*z,d*.27+.55*a))
+    const c=col(0xb49170).lerp(col(0xfce0bd),.26+.58*n(.054*z,d*.27+.55*a))
      .lerp(col(0xb59a79),.38*(Math.sin(.91*d+.17*a)+1)*.5)
      .lerp(col(0x738341),ease(1-d/2+a*.36))
-     .multiplyScalar(.67+.21*a+.35*b-.25*ease((d-height+2)*.8));
+     .multiplyScalar(.69+.29*a+.43*b-.18*ease((d-height+3)*.8));
     return [x,-d,z,c,z/26,d/17];
    });panel(label,g,surf);
  }
@@ -60,7 +62,7 @@ export function coastalEscarpment(T,parent,{height=39,spacing=19,first=-10.8,see
    const edge=e-d,b=119+cell*19+n(20*u,v*19)*19+n(68*u,v*88)*20+r()*19+(edge<.011?-17:edge<.037?18:0);
    return [b+1,b+1,b];
  });
- panel('Promenade',patch(T,1,1,(u,v)=>[7*u,-.001,60-360*v,undefined,u,360*v/7]),material('Flagstones',{map:floor,roughness:.79}),false);
+ panel('Promenade',patch(T,1,1,(u,v)=>[7*u,-.001,60-360*v,undefined,u,360*v/7]),material('Flagstones',{map:floor,bumpMap:floor,bumpScale:.012,roughness:.72}),false);
  panel('Hinterland',patch(T,60,30,(u,v)=>[heightX(-300-190*v,0)+u*310,-.02,-300-190*v,undefined,u*18,v*20]),material('Meadow',{map:turf,side:T.DoubleSide}));
  const kit=sceneryBatch(T,root,prefix+'Iron'),glow=sceneryBatch(T,root,prefix+'Glow',{emissive:0xffdb91,emissiveIntensity:night?2.7:.85});
  const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,9),bulb=new T.SphereGeometry(.5,9,6);
@@ -108,12 +110,12 @@ export function coastalEscarpment(T,parent,{height=39,spacing=19,first=-10.8,see
   }
   for(const s of [-1,1]){
     const angle=Math.atan(5.4/height),length=Math.hypot(5.4,height);
-    block(bay%2?0x483931:0x87372a,ladderX(height/2),-height/2,z+s*.632,.089,length+.3,.083,0,0,-angle);
-    block(works?0xb42f25:0x657c90,-.047,.649,z+s*.617,.119,1.29,.115);
+    block(bay%2?0x483931:0x828f92,ladderX(height/2),-height/2,z+s*.632,.089,length+.3,.083,0,0,-angle);
+    block(works?0xb42f25:0xb1b8bb,-.047,.649,z+s*.617,.119,1.29,.115);
     kit.place(bulb,works?0xb31d1d:0x56748d,-.047,1.36,z+s*.617,.203,.198,.203);
     block(0x805837,-.916,.028,z+s*.632,1.996,.096,.084);
   }
-  for(let d=.18;d<=height;d+=close?.36:.585)block(0xbb9166,ladderX(d),-d,z,.104,.077,1.31);
+  for(let d=.18;d<=height;d+=close?.36:.585)block(works?0xbb9166:0x96a0a6,ladderX(d),-d,z,.104,.077,1.31);
   for(let j=0;j<7;j++)block(0x936541,-.16-j*.268,.014,z,.253,.051,1.21);
   for(let i=1;i*6<height;i++){
    const d=i*6,x=ladderX(d);
@@ -127,12 +129,12 @@ export function coastalEscarpment(T,parent,{height=39,spacing=19,first=-10.8,see
  if(water){
    const ripples=paintedMap(T,512,512,(u,v)=>{const a=163+28*n(12*u,42*v)+32*n(33*u,140*v)+29*r();return [a,a+7,a+13]});
    const ocean=patch(T,164,190,(u,v)=>{
-     const x=2-620*u*u,z=122-v*635,ds=Math.max(0,heightX(z,height)-x);
+     const x=2-820*u*u,z=510-v*1050,ds=Math.max(0,heightX(z,height)-x);
      const k=n(x*.3,z*.26),edge=ease(1-ds/12);
      const c=col(night?0x074c5b:0x136e88).lerp(col(night?0x707e88:0x7aaba6),ease(v*1.71+u*.1-.31)).lerp(col(0xb09975),edge*(.64*k+.21));
      return [x,-height+.067*Math.sin(.81*z+3*x)+.074*k,z,c,x/25,z/25];
    });
-   panel('Water',ocean,material('Sound',{map:ripples,vertexColors:true,roughness:.36,metalness:.12,side:T.DoubleSide}),false);
+   panel('Water',ocean,material('Sound',{map:ripples,bumpMap:ripples,bumpScale:.043,vertexColors:true,roughness:.29,metalness:.18,side:T.DoubleSide}),false);
  }
  return {root,anchors,heightX,ladderX,lights};
 }

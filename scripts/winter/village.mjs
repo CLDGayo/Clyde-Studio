@@ -129,12 +129,22 @@ export function village(T,scene,{origin=[0,0,0],night=false,seed=24,rows=6,colum
   const row=Math.floor(r()*rows),y=3+row*2.92,z=-23-15*row+(r()-.5)*9;
   const x=13*(Math.floor(r()*columns)-Math.floor(columns/2))+(row%2?-5.9:0)+6.32;
   const h=2+r()*6.8;
-  for(let j=0;j<3;j++){
-   const d=(1-j*.21)*h*.32,base=y+h*(.41+.183*j);
+  for(let j=0;j<5;j++){
+   const d=(1-j*.16)*h*.395,base=y+h*(.31+.137*j);
    set('ice',0x234436,x,base,z,d,h*.53,d,0,0,0,cone);
-   set('ice',snow,x,base+h*.058,z,d*.91,h*.5,d*.91,0,0,0,cone);
+   set('ice',snow,x,base+h*.058,z,d*.9,h*.47,d*.9,0,j*.56,0,cone);
   }
   stats.trees++;
+ }
+ // An elevated timber bell tower breaks the repeated roofline.
+ if(rows>=5){
+  const z=-23-15*(rows-1),y=3+(rows-1)*2.92,x=-14;
+  set('siding',cream,x,y+8,z,4.25,16,4.25);
+  plank(dark,x,y+14.96,z,4.66,.24,4.66);
+  for(let j=-1;j<=1;j++)set('glazing',0x414853,x+j*.86,y+13.34,z+2.14,.46,2.24,.07);
+  set('trim',0x364557,x,y+21,z,7.1,10.8,7.1,0,.7854,0,gable);
+  plank(0xc3aa77,x,y+27.2,z,.11,2.41,.11);
+  plank(0xc3aa77,x,y+27.5,z,1.16,.1,.1);
  }
  // Low lamps and festoon lighting form the horizontal waterfront anchor.
  for(let i=-7;i<=7;i++){

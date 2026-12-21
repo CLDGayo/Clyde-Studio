@@ -103,8 +103,8 @@ export function raceGate(k,{red=false,finish=false}={}){
   if(!finish){c.fillStyle='#e44744';c.fillRect(0,9,w,h-18)}
   else for(let i=0;i<64;i++)c.fillStyle='#141725',c.fillRect(i*32,(i%2)*32,32,32);
  });
- poster(k,g,strip,finish?27:42,.526,0,.018,0,0,-PI/2);
- if(!finish){
+ if(!red)poster(k,g,strip,finish?27:42,.526,0,.018,0,0,-PI/2);
+ if(!finish&&!red){
   const mark=art(T,1536,360,(c,w,h)=>{c.fillStyle='#f9f9f6';c.textAlign='center';c.font='1000 307px Arial';c.fillText('S T A R T',w/2,302,w-8)});
   poster(k,g,mark,13,3.5,0,.021,-3.8,0,-PI/2,true);
  }
@@ -161,7 +161,7 @@ export function racePack(k,{count=500,startZ=2,rows=30,face=-1,width=1.64,gap=1.
    legs[j].setColorAt(i,new T.Color(pants));shoes[j].setColorAt(i,new T.Color(0x211d29));arms[j].setColorAt(i,new T.Color(jacket));
    gloves[j].setColorAt(i,new T.Color(pick([pants,hat,skin])));dots[j].setColorAt(i,new T.Color(0x23181d));
   }
-  return {a:a+(.5-seed())*.15,b:b+(.5-seed())*.23,size:.86+seed()*.175,h:seed(),phase:TAU*seed(),speed:13.4+seed()*.7,delay:row*.044+seed()*.083,turn:(seed()-.5)*.25,style:seed()};
+  return {a:a+(.5-seed())*.22,b:b+(.5-seed())*.46,size:.86+seed()*.175,h:seed(),phase:TAU*seed(),speed:13.4+seed()*.7,delay:row*.044+seed()*.083,turn:(seed()-.5)*.25,style:seed()};
  });
  const root=new T.Object3D(),node=new T.Object3D(),mat=new T.Matrix4();
  function add(i,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
@@ -171,31 +171,36 @@ export function racePack(k,{count=500,startZ=2,rows=30,face=-1,width=1.64,gap=1.
  function update(t=0,release=-1){
   for(let i=0;i<count;i++){
    const {a,b,size,h,phase,speed,delay,turn,style}=people[i];
-   const elapsed=Math.max(0,release-delay),run=ease(elapsed/.63),cycle=Math.sin(elapsed*6.3+phase),beat=Math.sin(t*2.47+phase),wave=Math.sin(t*5.8+phase);
+   const elapsed=Math.max(0,release-delay),run=ease(elapsed/.63),cycle=Math.sin(elapsed*(5.9+.83*h)+phase),beat=Math.sin(t*(1.86+1.22*style)+phase),wave=Math.sin(t*(4.1+2.5*h)+phase);
    const slide=Math.max(elapsed-.35,0)+.13*run;
-   const x=a+.075*beat+.14*cycle*run,z=b+face*speed*slide;
+   const x=a+.059*beat+.093*cycle*run,z=b+face*speed*slide;
+   const applause=cheer?ease((t-.12-.34*h-.45*style)/.35):0;
+   const lift=applause*Math.max(0,wave)*Math.max(0,h-.41)*.32;
+   const glance=prone?0:Math.sin(t*(1.1+h)+phase)*.15*(1.-run);
+   const breathing=.013*Math.sin(2.3*t+phase);
    const sign=face<0?Math.PI:0;
-   root.position.set(x,prone?.28*size:0,z);
+   root.position.set(x,prone?.35*size:lift,z);
    root.rotation.set(prone?PI*.5:0,sign+turn+.053*beat+run*cycle*.115,prone?0:.025*beat,'YXZ');
    root.scale.setScalar(size);root.updateMatrix();
-   const lean=.07+.08*beat+.24*run,shift=run*.19,top=1.68-.061*run;
+   const lean=.07+.08*beat+.24*run,shift=run*.19,top=1.68-.061*run+breathing;
    add(i,torso,0,1.07,.053+shift*.57,.723,.707,.408,lean);
    add(i,scarf,0,1.422,.063+shift,.63,.11,.469,lean);
-   add(i,head,0,top,.101+shift,1,1,1,.057*beat);
+   add(i,head,0,top,.101+shift,1,1,1,.057*beat,glance);
    add(i,cap,0,top+.229,.106+shift,.643,.405,.651);
    add(i,brim,0,top+.146,.104+shift,1,1,1);
    add(i,pom,0,top+.447,.106+shift,style<.63?.178:.0001,.185,style<.63?.178:.0001);
    add(i,bib,0,1.082,.277+shift*.57,1,1,1,lean);
    add(i,back,0,1.116,-.169+shift*.57,1,1,1,-lean,PI);
    for(let j=0;j<2;j++){
-    const d=2*j-1,down=prone?0:cheer&&h>.15?-2.85+.22*wave:-.11+cycle*d*run*.95+.13*beat;
-    const roll=prone?0:cheer&&h>.15?d*(.35+.27*wave):d*.086;
+    const d=2*j-1,raised=applause*(h>.25&&((style>.56)||(j===Number(style>.28)))?1:0);
+    const down=prone?0:(-2.85+.22*wave)*raised+(-.11+cycle*d*run*.95+.13*beat)*(1-raised);
+    const roll=prone?0:d*(.086+raised*(.22+.21*wave));
     const armX=(r)=>d*.534+r*Math.sin(roll);
     const armY=(r)=>1.29-r*Math.cos(down)*Math.cos(roll);
     const armZ=(r)=>.059+shift-r*Math.sin(down);
     add(i,arms[j],armX(.283),armY(.283),armZ(.283),.316,.63,.365,down,0,roll);
     add(i,gloves[j],armX(.647),armY(.647),armZ(.647),.307,.2,.364,down,0,roll);
-    add(i,dots[j],.069*d,top+.012,.376+shift,.049,.067,.045);
+    add(i,dots[j],.069*d+.274*Math.sin(glance),top+.012,.376+shift,.049,.067,.045);
     const reach=.34*run*d*cycle;
     add(i,legs[j],d*.18,.408,reach*.5,.324,.64,.349,-reach*1.49);
     add(i,shoes[j],d*.18,.08,reach+.055,.322,.16,.441);
