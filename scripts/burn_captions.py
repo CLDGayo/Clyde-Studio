@@ -10,7 +10,7 @@ caption starts --lead-frames before its spoken onset and holds until the next
 one, so the screen never blanks during pauses. Consecutive repeats merge into one
 held caption. Optional SFX captions (BWAAA, THUD) come from a JSON list of
 {"text": ..., "start": seconds}. Positions are fractions of frame height, so the
-same style fits 3:4 and 9:16.
+same style fits 1:1, 3:4 and 9:16. --size preserves the camera's aspect ratio.
 
     uv run "$HOME/.codex/skills/kreelux/scripts/burn_captions.py" take/video.mp4 \
       --words 03_audio/take-02-words.json --output take/captioned.mp4 \
@@ -39,7 +39,7 @@ FONT_CANDIDATES = (
     "/Library/Fonts/Arial Rounded Bold.ttf",
     "/System/Library/Fonts/Supplemental/Arial Black.ttf",
 )
-# Measured on the reference Short over all 8,370 frames, as fractions of frame height.
+# Reference typography as fractions of frame height.
 STYLE = {"baseline": 0.709, "size": 0.052, "stroke": 0.0042, "shadow": (0.0028, 0.0035), "max_width": 0.90}
 EDGE = re.compile(r"^[^\w'’]+|[^\w'’]+$")
 
@@ -90,14 +90,21 @@ def render_caption(text, size, font_path, style=STYLE):
     w, h = size
     px = max(8, round(style["size"] * h))
     stroke = max(1, round(style["stroke"] * h))
-    font = ImageFont.truetype(str(font_path), px)
-    while font.getlength(text) + 2 * stroke > style["max_width"] * w and px > 8:
-        px = int(px * 0.92)  # long words shrink to stay inside the safe width
-        font = ImageFont.truetype(str(font_path), px)
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
     x, y = w / 2, style["baseline"] * h
     dx, dy = (round(v * h) for v in style["shadow"])
+    # Test the drawn ink including overhang, stroke and shadow before rasterizing.
+    margin = (1 - style["max_width"]) * w / 2
+    while True:
+        font = ImageFont.truetype(str(font_path), px)
+        left, top, right, bottom = font.getbbox(text, anchor="ms", stroke_width=stroke)
+        if (x + left >= margin and x + right + dx <= w - margin
+                and y + top >= .60 * h and y + bottom + dy <= .76 * h):
+            break
+        if px == 8:
+            raise ValueError(f"Caption {text!r} cannot fit the protected band at {w}x{h}")
+        px = max(8, int(px * 0.92))
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
     black = (0, 0, 0, 255)
     draw.text((x + dx, y + dy), text, font=font, anchor="ms", fill=black, stroke_width=stroke, stroke_fill=black)
     draw.text((x, y), text, font=font, anchor="ms", fill=(255, 255, 255, 255), stroke_width=stroke, stroke_fill=black)
@@ -119,12 +126,37 @@ def caption_difference(source, output, frame, fps, card):
     return sum(ImageStat.Stat(ImageChops.difference(after, before), mask=mask).mean) / 3
 
 
-def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None):
+def protected_bands(path, size, fps, count):
+    """Choose one stable caption displacement per shot from the full protected vertical extent."""
+    info = json.loads(Path(path).read_text(encoding="utf-8"))
+    if (info["width"], info["height"]) != size or info["fps"] != fps or len(info["frames"]) != count:
+        raise ValueError("Protected frames must match the exact raster, frame count and FPS")
+    shots = {}
+    for frame, row in enumerate(info["frames"], 1):
+        left, top, right, bottom = row["actorAndProp"]
+        if row["f"] != frame or not (0 <= left < right <= 1 and 0 <= top < bottom <= 1):
+            raise ValueError("Expected one ordered, normalized visible box per frame")
+        shots.setdefault(row["shot"], []).append((top, bottom))
+    shifts = {}
+    for key, bounds in shots.items():
+        # The actual ink is checked again after placement. Keep a 1% guard.
+        for baseline in (.709, .775, .56, .845, .90, .42, .24, .15):
+            if all(baseline + .04 < a or baseline - .07 > b for a, b in bounds):
+                shifts[key] = round((baseline - STYLE["baseline"]) * size[1])
+                break
+        else:
+            raise ValueError(f"No clear caption lane in {key}. Recompose in Three.js.")
+    return [shifts[r["shot"]] for r in info["frames"]]
+
+
+def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None, protect=None):
     video, output = Path(video), Path(output)
     if output.exists():
         raise FileExistsError(f"Output already exists: {output}. Choose a fresh path.")
     source_size, fps, frame_count = probe(video)
     size = tuple(size) if size else source_size
+    if source_size[0] * size[1] != source_size[1] * size[0]:
+        raise ValueError("Caption scaling must preserve aspect ratio. Recompose the camera in Three.js first.")
     font = Path(font) if font else default_font()
     words = json.loads(Path(words_path).read_text())
     sfx_rows = json.loads(Path(sfx).read_text()) if sfx else []
@@ -135,23 +167,39 @@ def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None):
         tmp = Path(tmp)
         blank = tmp / "blank.png"
         Image.new("RGBA", size, (0, 0, 0, 0)).save(blank)
+        shifts = protected_bands(protect, size, fps, frame_count) if protect else [0] * frame_count
         cards, sources = {}, [blank] * frame_count
         for i, (first, text) in enumerate(events):
             last = events[i + 1][0] if i + 1 < len(events) else frame_count
-            if text not in cards:
-                cards[text] = tmp / f"card_{len(cards):04d}.png"
-                render_caption(text, size, font).save(cards[text])
-            sources[first:last] = [cards[text]] * (last - first)
+            if not 0 <= first < last <= frame_count:
+                raise ValueError("Caption events exceed the frame range")
+            for index in range(first, last):
+                shift = shifts[index]
+                key = (text, shift)
+                if key not in cards:
+                    cards[key] = tmp / f"card_{len(cards):04d}.png"
+                    ink = render_caption(text, size, font)
+                    if protect:
+                        _, top, _, bottom = ink.getbbox()
+                        baseline = STYLE["baseline"] * size[1]
+                        if top < baseline - .06 * size[1] or bottom > baseline + .03 * size[1]:
+                            raise ValueError(f"Caption {text!r} exceeds its protected lane")
+                        moved = Image.new("RGBA", size)
+                        moved.paste(ink, (0, shift))
+                        ink = moved
+                    ink.save(cards[key])
+                sources[index] = cards[key]
         seq = tmp / "seq"
         seq.mkdir()
         for f, src in enumerate(sources):
             os.symlink(src, seq / f"c_{f:06d}.png")
         base = f"[0:v]scale={size[0]}:{size[1]}:flags=lanczos,setsar=1[b];" if size != source_size else "[0:v]null[b];"
+        # The input and overlay have matching lengths. Let the muxer drain the last AAC packet.
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-n", "-i", str(video),
              "-framerate", str(fps), "-i", str(seq / "c_%06d.png"),
              "-filter_complex", base + "[b][1:v]overlay=0:0:format=auto[v]",
-             "-map", "[v]", "-map", "0:a?", "-c:a", "copy", "-frames:v", str(frame_count),
+             "-map", "[v]", "-map", "0:a?", "-c:a", "copy",
              "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p",
              "-movflags", "+faststart", str(output)], check=True)
         out_size, out_fps, out_count = probe(output)
@@ -162,7 +210,7 @@ def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None):
         checks = []
         for i in samples:
             first, text = events[i]
-            change = caption_difference(video, output, first, fps, Image.open(cards[text]))
+            change = caption_difference(video, output, first, fps, Image.open(sources[first]))
             checks.append({"frame": first, "text": text, "mean_change": round(change, 1)})
             if change < 30:
                 raise RuntimeError(f"Caption {text!r} is not visible at frame {first} (mean change {change:.1f}).")
@@ -170,6 +218,9 @@ def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None):
               "lead_frames": lead, "captions": len(events), "first_frame_caption": events[0][0] == 0,
               "checks": checks, "events": [{"frame": f, "time": round(float(f / fps), 3), "text": t}
                                           for f, t in events]}
+    if protect:
+        report["lane_changes"] = [{"frame": f, "shift_px": shift} for f, shift in enumerate(shifts)
+                                  if not f or shifts[f-1] != shift]
     Path(f"{output}.captions.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
     return report
 
@@ -183,11 +234,12 @@ def main():
     parser.add_argument("--lead-frames", type=int, default=2, help="frames each caption leads its spoken onset")
     parser.add_argument("--size", help="upload size WxH, e.g. 2160x3840 (Lanczos upscale before captions; default: the source size)")
     parser.add_argument("--font", type=Path)
+    parser.add_argument("--protect", type=Path, help="Ordered shot and projected action boxes at output size")
     args = parser.parse_args()
     size = tuple(int(v) for v in args.size.lower().split("x")) if args.size else None
     if args.lead_frames < 0 or (size and (len(size) != 2 or min(size) <= 0)):
         parser.error("Use a nonnegative lead and a WxH size.")
-    report = burn(args.video, args.words, args.output, sfx=args.sfx, lead=args.lead_frames, size=size, font=args.font)
+    report = burn(args.video, args.words, args.output, sfx=args.sfx, lead=args.lead_frames, size=size, font=args.font, protect=args.protect)
     print(json.dumps({k: v for k, v in report.items() if k != "events"}, indent=1))
 
 

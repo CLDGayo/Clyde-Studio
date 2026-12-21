@@ -10,6 +10,8 @@
 
 ## Plan and measure once
 
+Use the [reusable Three.js modules](production-fidelity.md#build-from-the-plan) for shorelines, distant terrain, camera fitting, gait and climbs. Carry the delivery preset and frame rate into both manifests.
+
 During the single planning session after Step 3, put the source, review evidence and timing in the existing five plans. In Step 4 record **Three.js through Step 10 → Blender finish in Step 11** in the project review log. Each worker follows the same route. Keep one editable project such as `04_three/` and a separate finishing destination. Create the production `.blend` at handoff.
 
 | Step | Source and observable result |

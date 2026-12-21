@@ -6,6 +6,7 @@ from pathlib import Path
 import struct
 import subprocess
 
+from delivery_format import verify_format
 from production_blueprints import _read_json as read_json, _sha256 as file_sha256, verify_approval
 from rough_cut import caption_and_mux
 
@@ -17,6 +18,7 @@ def need(condition, detail):
 
 def inputs(path):
     take = read_json(path)
+    verify_format("take", take)
     glb = (path.parent / take["glb"]).resolve()
     need(glb.suffix.lower() == ".glb", "Use a packed GLB")
     need(all(type(take[k]) is int for k in ("start", "end", "width", "height", "fps"))
@@ -55,12 +57,35 @@ def verify_frames(take, frames, hashes):
     return file_sha256(capture_path)
 
 
-def assemble_review(path, manifest_path, frames, output, *, sfx=None):
+def preview_boxes(protect, take, hashes):
+    """Normalized master boxes retain their coordinates in the quarter-size workprint."""
+    data = read_json(protect)
+    master = (take["width"], take["height"])
+    preview = (master[0] // 4, master[1] // 4)
+    need((data["width"], data["height"]) in (master, preview) and data["fps"] == take["fps"],
+         "Use projected boxes for this take's master or quarter-size preview")
+    for key, source in (("takeSha256", "take_sha256"), ("glbSha256", "glb_sha256")):
+        for field in (key, source):
+            if field in data:
+                need(data[field] == hashes[source], "Stale caption protection input")
+    rows = data["frames"]
+    need(len(rows) == take["end"] - take["start"] + 1, "Incomplete caption protection input")
+    for shot in take["shots"]:
+        for frame in range(shot["start"], shot["end"] + 1):
+            index = frame - take["start"]
+            row = rows[index]
+            need(row["f"] == index + 1 and row["shot"] == shot["id"],
+                 "Protected boxes must follow the take's shot IDs and one-based playback order")
+    return dict(width=preview[0], height=preview[1], fps=take["fps"], frames=rows, **hashes)
+
+
+def assemble_review(path, manifest_path, frames, output, *, sfx=None, protect=None):
     """Validate approval, complete camera route, frame integrity and encoded playback."""
     if output.exists():
         raise FileExistsError(output)
     take, _, hashes = inputs(path)
     manifest = read_json(manifest_path)
+    verify_format("manifest", manifest, against=take)
     first, last, fps = take["start"], take["end"], take["fps"]
     count = last - first + 1
     shots = manifest["shots"]
@@ -76,8 +101,20 @@ def assemble_review(path, manifest_path, frames, output, *, sfx=None):
     locked = {k: manifest_path.parent / source[k] for k in ("script", "narration", "words")}
     verify_approval(manifest_path.parent / source["blueprint_approval"], **locked, fps=fps, frame_count=count)
     capture_hash = verify_frames(take, frames, hashes)
+    extras = {}
+    boxes = None
+    if protect is not None:
+        protect = Path(protect)
+        extras["protect_sha256"] = file_sha256(protect)
+        boxes = preview_boxes(protect, take, hashes)
+        need(file_sha256(protect) == extras["protect_sha256"], "Protected boxes changed while loading")
     output = output.resolve()
     output.mkdir(parents=True)
+    preview = None
+    if boxes is not None:
+        preview = output / "protected-action.json"
+        preview.write_text(json.dumps(boxes, separators=(",", ":")) + "\n", encoding="utf-8")
+        extras["preview_protect_sha256"] = file_sha256(preview)
     video = output / "video.mp4"
     subprocess.run([
         "ffmpeg", "-v", "error", "-xerror", "-nostdin", "-n", "-framerate", str(fps),
@@ -87,9 +124,9 @@ def assemble_review(path, manifest_path, frames, output, *, sfx=None):
         "-color_trc", "bt709", "-color_range", "tv", "-crf", "18", "-preset", "fast", str(video),
     ], check=True)
     movie = caption_and_mux(video, output / "rough-cut.mp4", locked["words"], locked["narration"],
-                            count, fps, sfx=sfx)
+                            count, fps, sfx=sfx, protect=preview)
     record = {
-        **hashes, "type": "Three.js human review", "manifest_sha256": file_sha256(manifest_path),
+        **hashes, **extras, "type": "Three.js human review", "manifest_sha256": file_sha256(manifest_path),
         "capture_sha256": capture_hash, "movie_sha256": file_sha256(movie),
     }
     with (output / "workprint.json").open("x", encoding="utf-8") as stream:
@@ -102,6 +139,7 @@ def main():
     for key in ("path", "manifest_path", "frames", "output"):
         parser.add_argument(key, type=Path)
     parser.add_argument("--sfx", type=Path)
+    parser.add_argument("--protect", type=Path, help="Normalized action boxes for each frame, master or preview size")
     print(assemble_review(**vars(parser.parse_args())))
 
 

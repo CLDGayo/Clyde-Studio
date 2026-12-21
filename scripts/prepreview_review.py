@@ -456,6 +456,11 @@ def _audit_review_evidence(manifest, artifact, fail, *, partial_preview):
         contact_sheet = _png(artifact(evidence["contact_sheet"], (".png",)))
         bpy.data.images.remove(contact_sheet)
         frame_count, size = _probe_preview(preview, manifest["fps"])
+        if "delivery" in manifest:
+            from delivery_format import verify_format
+            verify_format("manifest", manifest)
+            if size != tuple(d // 4 for d in manifest["resolution"]):
+                raise ValueError("Review movie must match the selected quarter-resolution delivery raster")
         slates = _slate_witnesses(manifest, evidence, artifact, partial_preview=partial_preview)
         range_start = manifest["range_start"]
         source_count = manifest["range_end"] - range_start + 1

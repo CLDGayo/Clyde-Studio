@@ -69,8 +69,20 @@ def compare(path, reference, scene):
                 scene.frame_set(frame)
                 graph = bpy.context.evaluated_depsgraph_get()
                 need(scene.camera and scene.camera.name == shot["camera"], f"Wrong camera at frame {frame}")
-                lens = scene.camera.evaluated_get(graph).data
-                delta = abs(math.degrees(lens.angle_y) - zoomed(row["yfov"], row["matrices"][names.index(shot["camera"])]))
+                camera = scene.camera.evaluated_get(graph)
+                lens = camera.data
+                yfov = math.degrees(lens.angle_y)
+                if "delivery" in take:
+                    # The stored angle_y alone misses film shifts and square-camera sensor-fit changes.
+                    render = scene.render
+                    need(render.pixel_aspect_x == render.pixel_aspect_y and not render.use_border,
+                         f"Delivery requires square pixels and the whole camera gate at frame {frame}")
+                    matrix = camera.calc_matrix_camera(graph, x=take["width"], y=take["height"])
+                    need(abs(matrix[0][2]) < 1e-5 and abs(matrix[1][2]) < 1e-5 and
+                         abs(matrix[1][1] / matrix[0][0] - take["width"] / take["height"]) < 1e-5,
+                         f"Camera projection shifted or stretched at frame {frame}")
+                    yfov = math.degrees(2 * math.atan(1 / matrix[1][1]))
+                delta = abs(yfov - zoomed(row["yfov"], row["matrices"][names.index(shot["camera"])]))
                 need(lens.type == "PERSP" and delta <= .01, f"Camera lens mismatch at frame {frame}")
                 worst["yfov_deg"] = max(worst["yfov_deg"], delta)
                 for obj, values in zip(objects, row["matrices"]):

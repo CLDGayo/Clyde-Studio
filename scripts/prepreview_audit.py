@@ -95,6 +95,9 @@ def revision_inputs(manifest_path, paths):
     inputs['fast_eevee_scene.py'] = SCRIPT_DIR / 'fast_eevee_scene.py'
     inputs['production_blueprints.py'] = SCRIPT_DIR / 'production_blueprints.py'
     inputs['build_signage.py'] = SCRIPT_DIR / 'build_signage.py'
+    if 'delivery' in read_json(manifest_path):
+        for name in ('delivery_format.py', 'delivery_formats.json'):
+            inputs[name] = SCRIPT_DIR / name
     return {key: file_sha256(path) for key, path in sorted(inputs.items())}
 
 

@@ -15,6 +15,8 @@ Let the approved picture count determine the output length. Pad a short audio ta
 
 ### Prepare the render plan
 
+For a [named delivery preset](production-fidelity.md#delivery) carry the same delivery, resolution and fps into the review manifest and render plan. Recheck protected caption lanes after reframing. Use the matching format and fps flags when measuring the master.
+
 Keep a JSON render plan beside the cut, with exact scene, view layer, camera, key-light and excluded collection names from the saved `.blend`. Bind each shot to its `scene_block_id` in the [world-state ledger](prepreview-audit.md#world-state-continuity-ledger). Shots have inclusive `start` and `end` frames and together cover the export range without gaps or overlaps. `fps` must equal the approved, saved frame rate. Choose `benchmark_shot` from the heavier shots; `benchmark_start` defaults to its first frame, and the warm-up and timed frames stay inside it. `geometry_frames` adds frames where geometry or visibility peaks.
 
 Every plan names `"resolution"`, `"look"` and `"samples"`. The defaults are `[1080, 1920]`, `"photoreal"` and `8`; an in-flight episode names its approved values. The resolution must equal each scene’s audited, saved raster, or the helper stops. The looks are `"photoreal"`, `"reference"` and `"fast"`, as in the [look tiers](blender.md#set-lighting-and-render). A two-shot example:

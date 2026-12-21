@@ -17,7 +17,7 @@ def skill_version():
     """Fingerprint the actual workflow at the start of production, before Step 12 edits."""
     root = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
-    for pattern in ("SKILL.md", "references/*.md", "scripts/*.py", "scripts/*.mjs"):
+    for pattern in ("SKILL.md", "references/*.md", "scripts/*.py", "scripts/*.mjs", "scripts/delivery_formats.json"):
         for path in sorted(root.glob(pattern)):
             digest.update(path.relative_to(root).as_posix().encode() + b"\0")
             digest.update(hashlib.sha256(path.read_bytes()).digest())

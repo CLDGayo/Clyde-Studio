@@ -39,13 +39,15 @@ def assemble(manifest_file, frames, output, *, sfx=None):
     return caption_and_mux(video, draft, words, audio, count, manifest["fps"], sfx=sfx)
 
 
-def caption_and_mux(video, draft, words, audio, count, fps, *, sfx=None):
+def caption_and_mux(video, draft, words, audio, count, fps, *, sfx=None, protect=None):
     """Shared FFmpeg finishing for both Three.js and legacy Blender workprints."""
     picture = draft.with_name("captioned-picture.mp4")
     command = ["uv", "run", str(SCRIPTS / "burn_captions.py"), str(video),
                "--words", str(words), "--output", str(picture)]
     if sfx:
         command.extend(["--sfx", str(sfx)])
+    if protect is not None:
+        command.extend(["--protect", str(protect)])
     subprocess.run(command, check=True)
     seconds = count / fps
     subprocess.run([

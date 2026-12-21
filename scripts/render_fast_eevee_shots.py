@@ -20,6 +20,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from delivery_format import verify_format  # noqa: E402
 from far_detail import Watch, far_detail, share_materials  # noqa: E402
 from fast_eevee_scene import (  # noqa: E402
     SAMPLES,
@@ -118,6 +119,7 @@ def load_plan(path):
 
 def render_format(plan):
     """Return the optional plan raster and look; absent fields use configure_scene's defaults."""
+    verify_format("render_plan", plan)
     preset = {key: plan[key] for key in ('resolution', 'look') if key in plan}
     check_format(**preset)
     return preset
@@ -134,6 +136,7 @@ def verify_audit_routes(plan_path, plan, blend, ledger_path, fps, mode):
     manifest_path = source_path(plan_path, plan['source'], 'audit_manifest')
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes)
+    verify_format("manifest", manifest, against=plan)
     if (source_path(manifest_path, manifest['source'], 'blend') != blend
             or source_path(manifest_path, manifest['source'], 'world_state') != ledger_path
             or manifest['fps'] != fps):

@@ -12,6 +12,7 @@ import bpy
 
 # Blender's --python CLI may not add the script directory to sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from delivery_format import verify_format
 from dress_cast import records
 from prepreview_audit import candidate_roots, mesh_candidates, read_json
 from production_blueprints import verify_approval
@@ -344,6 +345,10 @@ def scaffold(output_file, shot_breakdown=None, world_state=None, *, blueprint_ap
     declared_fps = breakdown.get('fps', fps)
     if type(declared_fps) not in (int, float) or not math.isclose(declared_fps, fps, rel_tol=0, abs_tol=1e-6):
         raise ValueError(f'The breakdown FPS must match the approved blueprint FPS of {fps:g}.')
+    delivery = {}
+    if 'delivery' in breakdown:
+        verify_format('manifest', breakdown)
+        delivery = {key: breakdown[key] for key in ('resolution', 'delivery')}
     scenes, markers, notes, shots = {}, {}, [], []
     for row in rows:
         scene_name = row.get('scene') or active.name
@@ -354,6 +359,12 @@ def scaffold(output_file, shot_breakdown=None, world_state=None, *, blueprint_ap
             observed_fps = scene.render.fps / scene.render.fps_base
             if not math.isclose(observed_fps, fps, rel_tol=0, abs_tol=1e-6):
                 raise ValueError(f'{scene_name}: Blender {observed_fps:g} fps differs from blueprint {fps:g} fps.')
+            if delivery:
+                render = scene.render
+                if (delivery['resolution'] != [render.resolution_x, render.resolution_y]
+                        or render.resolution_percentage != 100 or render.pixel_aspect_x != render.pixel_aspect_y
+                        or render.use_border):
+                    raise ValueError(f'{scene_name}: check full raster and square pixels against the delivery preset')
             scenes[scene_name] = _scene_inventory(scene)
             markers[scene_name] = _bound_markers(scene)
         layer = bpy.context.view_layer.name if scene == active else (
@@ -375,6 +386,7 @@ def scaffold(output_file, shot_breakdown=None, world_state=None, *, blueprint_ap
         _write_new_json(ledger_path, _new_world_state(shots, scenes, notes))
     manifest = {
         'draft': True,
+        **delivery,
         'source': {
             'blend': str(snapshot),
             **{key: os.path.relpath((receipt.parent / record['path']).resolve(), destination.parent)

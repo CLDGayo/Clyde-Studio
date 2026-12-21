@@ -6,10 +6,10 @@
 
     uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" final.mp4 \
       [--words 03_audio/take-words.json] [--captions final.mp4.captions.json] \
-      [--profile reference|fast-cut|ocean|none] [--out report.json]
+      [--profile reference|fast-cut|ocean|none] [--format 9:16|1:1|3:4|native] [--fps 24|60] [--out report.json]
 
 Without VIDEO it measures only the narration in --words (the Step 3 voice check).
-Picture: format, identical frames, cuts (ffmpeg scene scores), shot lengths, cuts on
+Picture: format, identical frames, cuts (ffmpeg scene scores or masked luma with protected captions), shot lengths, cuts on
 sentence starts, camera-moving fraction (optical flow on a 270 px wide grey proxy
 with the caption band masked, sampled about 15 times a second), pop/flash frames
 and frozen shot tails. A frame pair is identical when no 8x8 block of a 540 px proxy
@@ -26,16 +26,19 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from delivery_format import RASTERS, RATES, settings
+
 PROXY_W = 270  # flow, cut and pop proxy
 # Identity proxy and the worst 8x8 block's mean grey difference (0-255) for a repeated frame.
 # ponytail: tuned on x264 masters; a YouTube re-encode adds about 3 levels of noise, so repeats there read unique.
 ID_W, ID_BLOCK = 540, 1.0
-BAND = (0.60, 0.76)  # caption band, fraction of frame height, masked from every picture measure
+BAND = (0.60, 0.76)  # caption band before a protected lane shift, fraction of frame height
 SAMPLES_PER_S = 15  # camera-motion pairs per second
 POP_RATIO, POP_FLOOR = 4.0, 2.0  # spike over the local (±0.5 s) median, and a minimum grey difference
 CUT_GUARD_S, POP_GROUP_S, FLASH_S = 0.1, 0.05, 0.15  # no pops this near a cut; one pop event; longest flash
@@ -107,7 +110,8 @@ def run(cmd):
 
 
 def probe(video):
-    d = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,r_frame_rate"
+    d = json.loads(run(["ffprobe", "-v", "error", "-show_entries",
+                        "stream=codec_type,width,height,r_frame_rate,avg_frame_rate,sample_aspect_ratio"
                         ":format=duration", "-of", "json", str(video)]).stdout)
     v = next((s for s in d["streams"] if s["codec_type"] == "video"), None)
     info = {"duration_s": round(float(d["format"]["duration"]), 3),
@@ -116,7 +120,24 @@ def probe(video):
         num, den = map(int, v["r_frame_rate"].split("/"))
         info.update(width=v["width"], height=v["height"], aspect=round(v["width"] / v["height"], 4),
                     fps=round(num / den, 3))
+        avg_n, avg_d = map(int, v.get("avg_frame_rate", "0/0").split("/"))
+        info.update(avg_fps=avg_n / avg_d if avg_d else 0,
+                    square_pixels=v.get("sample_aspect_ratio", "1:1") in ("1:1", "N/A"))
     return info
+
+
+def check_timestamps(video, fps, frames):
+    """Check presentation order, including B-frame streams. A matching average can hide skipped frames."""
+    data = json.loads(run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                           "stream=time_base:stream_side_data=rotation:packet=pts", "-of", "json", str(video)]).stdout)
+    stream = data["streams"][0]
+    time_base = Fraction(stream["time_base"])
+    packets = data.get("packets", [])
+    pts = sorted(int(p["pts"]) for p in packets if "pts" in p)
+    unrotated = all(float(side.get("rotation", 0)) % 360 == 0 for side in stream.get("side_data_list", []))
+    consistent = bool(pts) and time_base > 0 and len(packets) == len(pts) == len(set(pts)) == frames and all(
+        abs((t - pts[0]) * time_base - Fraction(index, fps)) <= time_base for index, t in enumerate(pts))
+    return dict(constant_rate=consistent, unrotated=unrotated)
 
 
 def detect_cuts(frames, hard=0.30, floor=0.10, rel=4.0, min_gap=0.15):
@@ -183,7 +204,45 @@ def band_mask(h, w):
     return keep, np.where(keep[:, None], 255, 0).astype(np.uint8).repeat(w, 1)
 
 
-def scan_video(video, info):
+def caption_lanes(side, info):
+    """Validate the protected burner's zero-based frame schedule before masking pixels."""
+    if side is None or "lane_changes" not in side:
+        return {}
+    try:
+        fps = round(float(Fraction(str(side.get("fps")))), 3)
+    except (ValueError, ZeroDivisionError, OverflowError) as exc:
+        raise ValueError("Invalid protected caption frame rate") from exc
+    if (side.get("size") != [info["width"], info["height"]]
+            or fps != info["fps"]
+            or type(side.get("frames")) is not int or side["frames"] <= 0):
+        raise ValueError("Caption lanes do not match the video raster, FPS or frame count")
+    changes = side["lane_changes"]
+    if not isinstance(changes, list) or not changes:
+        raise ValueError("Expected a nonempty caption lane schedule")
+    lanes = {}
+    last = -1
+    for change in changes:
+        if not isinstance(change, dict):
+            raise ValueError("Expected a frame and pixel shift for each caption lane")
+        f, shift = change.get("frame"), change.get("shift_px")
+        if (type(f) is not int or type(shift) is not int or not last < f < side["frames"]
+                or (not lanes and f != 0) or not -.60 <= shift / info["height"] <= .24):
+            raise ValueError("Invalid caption lane or frame order")
+        lanes[f] = shift / info["height"]
+        last = f
+    return lanes
+
+
+def lane_keep(height, *lanes):
+    """Exclude each shifted caption band including codec and resampling margins."""
+    keep = np.ones(height, bool)
+    for shift in lanes:
+        start, end = (round((b + shift) * height) for b in BAND)
+        keep[max(0, start - 2):end + 2] = False
+    return keep
+
+
+def scan_video(video, info, lanes=None):
     """One decode: scene scores at 160 px (as prep_analysis) and a 540 px grey proxy, halved for diffs and flow.
     Returns scene frames, d[f] = diff(frame f-1, f), same[f] (frame f repeats f-1), {f: moving} and
     16x-smaller thumbnails for the flash test."""
@@ -193,12 +252,15 @@ def scan_video(video, info):
     w, h = W // 2, H // 2
     big_keep, _ = band_mask(H, W)
     keep, mask = band_mask(h, w)
-    hb = big_keep.sum() // 8 * 8
+    lane, last_diff = 0, 0
+    masked_scores = []
     step = max(1, round(fps / SAMPLES_PER_S))
     with tempfile.TemporaryDirectory() as tmp:
-        graph = ("[0:v]split[a][b];[a]scale=160:-2,select='gte(scene,0)',"
-                 "metadata=mode=print:key=lavfi.scene_score:file=scores.txt,nullsink;"
-                 f"[b]scale={W}:{H}:flags=area,format=gray[v]")
+        graph = "[0:v]"
+        if not lanes:
+            graph += ("split[a][b];[a]scale=160:-2,select='gte(scene,0)',"
+                      "metadata=mode=print:key=lavfi.scene_score:file=scores.txt,nullsink;[b]")
+        graph += f"scale={W}:{H}:flags=area,format=gray[v]"
         proc = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(Path(video).resolve()),
                                  "-filter_complex", graph, "-map", "[v]", "-an", "-fps_mode", "passthrough",
                                  "-f", "rawvideo", "-"], cwd=tmp, stdout=subprocess.PIPE)
@@ -207,24 +269,45 @@ def scan_video(video, info):
         f = 0
         while len(buf := proc.stdout.read(W * H)) == W * H:
             big = np.frombuffer(buf, np.uint8).reshape(H, W)
-            bk = big[big_keep].astype(np.int16)
+            if lanes:
+                old_lane, lane = lane, lanes.get(f, lane)
+                # Both images need the same mask even when a word moves between lanes.
+                big_keep = lane_keep(H, old_lane, lane)
+                keep = lane_keep(h, old_lane, lane)
+                mask = np.broadcast_to(keep[:, None], (h, w)).astype(np.uint8) * 255
             g = cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA)
-            gm = g[keep].astype(np.int16)
-            thumbs.append(cv2.resize(g[keep], (w // 8, keep.sum() // 8), interpolation=cv2.INTER_AREA))
+            if lanes:
+                thumb = cv2.resize(g, (w // 8, h // 8), interpolation=cv2.INTER_AREA).astype(np.int16)
+                thumb[~lane_keep(len(thumb), lane)] = -1
+                thumbs.append(thumb)
+                masked_scores.append([f, f / fps, 0.0])
+            else:
+                thumbs.append(cv2.resize(g[keep], (w // 8, keep.sum() // 8), interpolation=cv2.INTER_AREA))
             if prev is not None:
-                d.append(float(np.mean(np.abs(gm - prev[1]))))
-                diff = np.abs(bk[:hb, :W // 8 * 8] - prev[2][:hb, :W // 8 * 8])
+                delta = cv2.absdiff(prev[0], g)[keep]
+                d.append(float(np.mean(delta)))
+                hb = big_keep.sum() // 8 * 8
+                diff = cv2.absdiff(prev[1], big)[big_keep][:hb, :W // 8 * 8]
                 still = diff.reshape(hb // 8, 8, W // 8, 8).mean((1, 3)).max() < ID_BLOCK
+                p, q = prev[0], g
+                if lanes:
+                    # Exclude caption gradients from the flow window, including pyramid levels.
+                    p, q = cv2.bitwise_and(p, mask), cv2.bitwise_and(q, mask)
+                    # ffmpeg scores the entire unmasked frame. Apply its scene formula
+                    # to the common, visible luma area when lane metadata is available.
+                    mafd = d[-1]
+                    masked_scores[-1][2] = min(mafd, abs(mafd - last_diff), 100) / 100
+                    last_diff = mafd
                 # Sub-pixel pushes over flat colour change less than a grey level per block; flow still sees them.
-                flow = camera_moving(prev[0], g, mask, fps) if still or f % step == 0 else None
+                flow = camera_moving(p, q, mask, fps) if still or f % step == 0 else None
                 same.append(still and not flow)
                 if f % step == 0:
                     moving[f] = flow
-            prev = (g, gm, bk)
+            prev = (g, big)
             f += 1
         if proc.wait():
             raise RuntimeError(f"ffmpeg could not decode {video}")
-        scores = parse_scores((Path(tmp) / "scores.txt").read_text())
+        scores = masked_scores if lanes else parse_scores((Path(tmp) / "scores.txt").read_text())
     return scores, np.array(d), np.array(same), moving, np.array(thumbs, np.int16)
 
 
@@ -243,7 +326,8 @@ def runs_of(flags):
 def is_flash(thumbs, c, k):
     """A flash, not a cut: some frame within k frames after the jump comes back near a frame within k before it."""
     def diff(a, b):
-        return float(np.mean(np.abs(thumbs[a] - thumbs[b])))
+        valid = (thumbs[a] >= 0) & (thumbs[b] >= 0)
+        return float(np.mean(np.abs(thumbs[a] - thumbs[b])[valid])) if valid.any() else np.inf
     before, after = range(max(0, c - k - 1), c), range(c, min(len(thumbs), c + k + 1))
     return min((diff(i, j) for i in before for j in after), default=np.inf) < 0.5 * diff(c - 1, c)
 
@@ -333,18 +417,34 @@ def grade(value, lo, hi, miss, warn=None):
     return "warn" if warn and inside(*warn) else miss
 
 
-def measure(video=None, *, words=None, captions=None, profile="reference"):
+def measure(video=None, *, words=None, captions=None, profile="reference", delivery=None, fps=None):
     if profile not in PROFILES:
         raise ValueError(f"Unknown profile {profile!r}; use one of {', '.join(PROFILES)}.")
     if video is None and words is None:
         raise ValueError("Pass a VIDEO, --words, or both.")
+    target = None
+    if delivery is not None or fps is not None:
+        if video is None:
+            raise ValueError("Delivery checks require a video")
+        target = settings(delivery if delivery is not None else "9:16", fps)["take"]
     rows = json.loads(Path(words).read_text()) if words else None
+    side = json.loads(Path(captions).read_text()) if captions else None
     metrics = {}
     if video:
         info = probe(video)
+        if target and "fps" not in info:
+            raise ValueError("Delivery input contains no video track")
         metrics.update(info)
         if "fps" in info:
-            metrics.update(picture_metrics(*scan_video(video, info), info["fps"]))
+            lanes = caption_lanes(side, info)
+            metrics.update(picture_metrics(*scan_video(video, info, lanes), info["fps"]))
+            if lanes:
+                if side["frames"] != metrics["frames"]:
+                    raise ValueError("Caption lanes do not match the decoded frame count")
+                metrics["picture_mask"] = "protected caption lanes, pairwise union"
+                metrics["scene_score"] = "masked luma, 270 px"
+            if target:
+                metrics.update(check_timestamps(video, target["fps"], metrics["frames"]))
             if rows:
                 metrics["cuts_on_sentence_fraction"] = cuts_on_sentences(metrics["cut_list"], rows, info["fps"])
         if info["has_audio"]:
@@ -352,16 +452,26 @@ def measure(video=None, *, words=None, captions=None, profile="reference"):
     if rows:
         metrics.update(narration_metrics(rows))
     if captions:
-        side = json.loads(Path(captions).read_text())
+        if target and (side.get("size") != [target["width"], target["height"]]
+                       or str(side.get("fps")) != str(target["fps"]) or side["frames"] != metrics["frames"]):
+            raise ValueError("Caption sidecar does not match the delivery raster, FPS or frame count")
         first = side["events"][0]["frame"] if side["events"] else side["frames"]
         metrics["caption_coverage"] = round((side["frames"] - first) / side["frames"], 4)
     checks = []
-    for cid, key, lo, hi, miss, *warn in PROFILES[profile]:
+    rules = PROFILES[profile]
+    if target:
+        # Opt-in format checks replace only raster/rate expectations, never the pace or audio rules.
+        exact = dict(width=target["width"], height=target["height"], fps=target["fps"],
+                     aspect=round(target["width"] / target["height"], 4), avg_fps=target["fps"],
+                     square_pixels=True, constant_rate=True, unrotated=True)
+        rules = [(k, k, v, v, "fail") for k, v in exact.items()] + [r for r in rules if r[0] not in exact]
+    for cid, key, lo, hi, miss, *warn in rules:
         if metrics.get(key) is not None:
             checks.append({"id": cid, "value": metrics[key], "target": [lo, hi],
                            "status": grade(metrics[key], lo, hi, miss, *warn)})
     status = next((s for s in ("fail", "warn") if any(c["status"] == s for c in checks)), "pass")
     return {"tool": "kreelux.measure_short", "version": 1, "video": str(video) if video else None,
+            **({"delivery": target} if target else {}),
             "profile": profile, "metrics": metrics, "checks": checks, "status": status}
 
 
@@ -371,11 +481,16 @@ def main():
     parser.add_argument("--words", type=Path, help="aligner JSON rows with word, start and end")
     parser.add_argument("--captions", type=Path, help="burn_captions sidecar <output>.captions.json")
     parser.add_argument("--profile", default="reference", choices=list(PROFILES))
+    parser.add_argument("--format", dest="delivery", choices=RASTERS, help="strict delivery raster, independent of pace")
+    parser.add_argument("--fps", type=int, choices=RATES, help="strict frame rate, default 60 for native and 24 otherwise")
     parser.add_argument("--out", type=Path, help="write the JSON report here")
     args = parser.parse_args()
     if args.video is None and args.words is None:
         parser.error("Pass a VIDEO, --words, or both.")
-    report = measure(args.video, words=args.words, captions=args.captions, profile=args.profile)
+    if args.video is None and (args.fps or args.delivery):
+        parser.error("--format and --fps need a video")
+    report = measure(args.video, words=args.words, captions=args.captions, profile=args.profile,
+                     delivery=args.delivery, fps=args.fps)
     text = json.dumps(report, indent=1)
     if args.out:
         args.out.write_text(text + "\n")

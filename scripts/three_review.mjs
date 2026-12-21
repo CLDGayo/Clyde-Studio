@@ -28,6 +28,12 @@ const integer = Number.isSafeInteger;
 need(word(title) && word(take.glb), 'Supply a title and a local GLB path');
 need(integer(start) && integer(end) && start>=0 && (design ? end>=start : end>start) && end<=999999, 'Expected an inclusive six-digit frame range');
 need(integer(fps) && fps>0 && [width,height].every(v=>integer(v)&&v>=8&&v%8===0), 'Invalid fps or raster');
+if (Object.hasOwn(take,'delivery')) {
+    const presets = JSON.parse(readFileSync(new URL('./delivery_formats.json',import.meta.url),'utf8'));
+    const raster = presets[take.delivery];
+    need(typeof take.delivery==='string' && Array.isArray(raster) &&
+        width===raster[0] && height===raster[1] && [24,60].includes(fps), 'Delivery raster or fps mismatch');
+}
 const captureWidth = design ? width : width/4, captureHeight = design ? height : height/4;
 need(Array.isArray(marks) && marks.every(m=>integer(m.frame) && m.frame>=start && m.frame<=end && word(m.label)), 'Invalid review mark');
 const glbPath = resolve(dirname(takePath),take.glb);
@@ -83,6 +89,10 @@ const routes=shots.map(s=>{
     need(cameras.has(s.camera) && (design || cameras.get(s.camera).moving),'Missing or unanimated camera for '+s.id);
     const camera = manifest.nodes[cameras.get(s.camera).index].camera;
     need(manifest.cameras[camera]?.type==='perspective','Expected a perspective camera for '+s.id);
+    const ratio = manifest.cameras[camera].perspective.aspectRatio;
+    if (take.delivery && ratio !== undefined)
+        need(Number.isFinite(ratio) && Math.abs(ratio-width/height)<1e-5,
+            'Recompose '+s.id+' in Three.js for the selected aspect before exporting the GLB');
     next=s.end+1;
     return {id:s.id,end:s.end,node:cameras.get(s.camera).index};
 });
