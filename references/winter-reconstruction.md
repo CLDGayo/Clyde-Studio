@@ -2,6 +2,8 @@
 
 Use the normal 15 production steps. During the existing planning session, record the reference frame bounds, camera anchors, material palette, actor proportions, action beats and contact changes. Preserve the approved cast in original stories. Only use reference-specific actors when recreating supplied material.
 
+[Check the dressed pose and composition](shape-priority.md) against supports and stable landmarks. Keep the skater silhouette separate from reflected pixels and ice spray. Match the slab outline and water boundary before adding fractures and reflections. Verify contacts on the evaluated meshes.
+
 ## Steps 4–8
 
 Copy the complete scripts/winter directory with its internal paths into the editable take. Use the existing Three.js browser import map with the core and addons from the same revision. Generate procedural maps in a browser canvas. Keep all setup, camera, modeling, movement and repairs in Three.js.

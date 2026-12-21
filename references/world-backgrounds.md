@@ -2,6 +2,10 @@
 
 **New episodes.** [Model in Three.js](three-animation.md#build-and-show-the-design). Build every new environment, asset, sign and camera in editable JS, including the geometry and material layers described here. Show WebGL views. Any named Blender builder, Geometry Nodes, EEVEE or Blender-specific instruction on this page applies only to the final finish or an existing approved Blender workflow. During finishing use the transferred geometry and designed light direction. Do not rebuild the location.
 
+## Block the view first
+
+[Check the main shapes](shape-priority.md) from the planned camera, including outdoor continuity, size of the active prop, visible occupant spacing and any waterline. Establish the breaker height, relief and curl before shading foam. Add optional dressing and crowd variation after these decisions. Check the same view again for occlusion, exposed boundaries and drift. Preserve full asset and location reviews.
+
 ## Populated coastlines
 
 During Steps 5–8, stage the modules below from the installed scripts folder with `landscape.mjs`. World units are metres. Y points up. All four constructors take Three.js, a parent object and an optional settings object. Generate canvas textures in the existing offline browser. Keep the normal primary references for all scenes.

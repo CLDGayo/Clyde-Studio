@@ -2,6 +2,8 @@
 
 Use the existing Steps 4–8 plan. For a reconstruction, identify fixed, recognizable landmarks in the supplied pictures. Build the actual scale, people, terrain and camera route in Three.js first. Use the approved cast and original story in original episodes. Any later creative adjustment stays in the normal Three.js repair budget.
 
+[Measure the blocked composition](shape-priority.md) first. Resolve scale and posed outline errors before adjusting the lens. Use static landmarks to separate actor placement from camera error. Verify the projected water profile after camera changes and before exposure tuning.
+
 ## Camera
 
 Keep the uncorrected per-shot JSON. Put the zero-based shot start and exclusive end under `entry` with an `id`. Write one `meta` row per absolute frame containing integer `index`, world `position` in metres, quaternion `orientation` in x, y, z, w order and vertical `fov` in degrees. Use Y up and a camera with an identity parent. The marks file contains the source `size` as [width, height], `fps`, `holdout` as a list of shot-local frame numbers, optional tracking `radius` in frames (default 14), and `samples`. Each sample has a local `frame`, unique landmark name in `point`, fixed XYZ `world` and top-left origin pixel pair `reference`. Label fit frames and at least one other evaluation frame. Avoid spray, cuts, captions and moving people.

@@ -27,6 +27,8 @@ At the existing review, show the full new movie with its own sound. Label any ve
 
 Use actual shot contact data for motion claims. A laboratory exercise can demonstrate a tool without proving every use in the movie. Before Blender finishing, test the transferred shot in motion. WebGL shaders and point effects need portable geometry, caches or a matched finishing material with comparison evidence. Report unsupported transfers. Keep all repairs in Three.js and preserve the two-batch limit.
 
+Use [geometry and framing before detail](shape-priority.md). Evaluate observed scale, outlines, fixed landmarks and moving boundaries separately before color and appearance. Compare earlier and proposed geometry on the same frames. Report gains and regressions individually. Only claim better whole-film similarity from a new complete comparison. Diagnostic results do not earn rubric points.
+
 ## Build from the plan
 
 Stage the applicable modules from `scripts/` alongside the editable Three.js scene, retaining their relative imports and exact hashes. Keep the existing pinned Three.js package. Use absolute time in seconds, metres and Y up. Capture code and inputs as dependencies. The generated models are starting geometry. Check them against City Crossing or Glacial Shore, including close views and individual props.
