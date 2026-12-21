@@ -17,6 +17,16 @@ Each preset accepts 24 and 60 fps. From the skill folder run `python3 scripts/de
 
 The validated source sample has 8,143 video frames. Its automated 44 change candidates include five within-shot effects or moves and an uncertain reversal. Compare against 39–40 edited shots, a roughly three-second median and a 7.27-second opening. Keep the existing Ocean tolerance ranges. Use contact sheets around flashes, whips, spray and reaction cuts to distinguish real edits. Track camera movement against a static landmark. Screen motion alone cannot recover world scale, travel speed or focal length.
 
+## Full film reconstruction
+
+For a supplied source and an explicit recreation request, use the existing planning and approval sequence. Lock the actual source raster, cadence, first picture timestamp, frame count, edit boundaries, on-screen words and audio cues. Retain the original source timing origin when mapping audio to zero-based picture frames. Inspect suspect flashes and whip pans manually. Mark ambiguities. Store one inclusive start and exclusive end for each shot, in frames.
+
+Plan camera position, lens estimate, performer and prop positions, contact changes, sky, shadows and foreground occluders at entry, middle, exit and key actions. Compare projected landmarks against the source at the same frame. Reserve separate frames for testing any camera fit. Use this plan to build all shots in editable Three.js. Keep source video and audio outside the scene renderer. A study or a selection of moments cannot stand in for a full movie.
+
+At the existing review, show the full new movie with its own sound. Label any version using reference audio separately. Show the same video frames at the same scale, source on the left. Identify framing, motion, color, lighting and sound differences. Report pixel comparisons independently from the capability rubric. Run `python3 scripts/reference_alignment.py SOURCE.mp4 RESULT.mp4` for decoded frame hashes and relative presentation times. This checks picture timing and equality after conversion to 8-bit YUV 4:2:0. It cannot infer a camera, prove that shots match, verify sound or replace inspection.
+
+Use actual shot contact data for motion claims. A laboratory exercise can demonstrate a tool without proving every use in the movie. Before Blender finishing, test the transferred shot in motion. WebGL shaders and point effects need portable geometry, caches or a matched finishing material with comparison evidence. Report unsupported transfers. Keep all repairs in Three.js and preserve the two-batch limit.
+
 ## Build from the plan
 
 Stage the applicable modules from `scripts/` alongside the editable Three.js scene, retaining their relative imports and exact hashes. Keep the existing pinned Three.js package. Use absolute time in seconds, metres and Y up. Capture code and inputs as dependencies. The generated models are starting geometry. Check them against City Crossing or Glacial Shore, including close views and individual props.

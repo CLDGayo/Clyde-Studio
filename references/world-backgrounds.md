@@ -2,6 +2,19 @@
 
 **New episodes.** [Model in Three.js](three-animation.md#build-and-show-the-design). Build every new environment, asset, sign and camera in editable JS, including the geometry and material layers described here. Show WebGL views. Any named Blender builder, Geometry Nodes, EEVEE or Blender-specific instruction on this page applies only to the final finish or an existing approved Blender workflow. During finishing use the transferred geometry and designed light direction. Do not rebuild the location.
 
+## Populated coastlines
+
+During Steps 5–8, stage the modules below from the installed scripts folder with `landscape.mjs`. World units are metres. Y points up. All four constructors take Three.js, a parent object and an optional settings object. Generate canvas textures in the existing offline browser. Keep the normal primary references for all scenes.
+
+| Module and constructor | Use |
+|---|---|
+| `quay_town.mjs` · `quayTown` | Seeded facades, roofs, windows, lamps, trees and furniture grouped by material. Set the block count, depth, street width and seed for this location. |
+| `coastal_escarpment.mjs` · `coastalEscarpment` | Layered cliffs, paths, ladders and landing lights. Check the returned ladder and rock positions at each contact. Use water only where it should be visible. |
+| `intertidal.mjs` · `intertidal` | Uneven ridges, grain, changing roughness and shallow channels. Place on the exposed bed. Animate the advancing water with the separate tidal tools. |
+| `work_crew.mjs` · `workCrew` | Independent teams coordinate hauling, fixing, inspecting and signaling while standing or sitting on a level deck. Use the same origin, first bay at local Z −10.8 and spacing as the cliff. Keep crew groups within the built promenade. |
+
+Use `crew.update(seconds)` before every rendered frame. Bake the returned animated controls. Test the grip offsets against the line, the ground under the shoes, and actual mesh clearance. The built-in `measure()` checks local shoe bounds, distance to the rope segment and center spacing. Inspect the moving scene for collisions and screen occlusion too. Match crowd density, distinct silhouettes, tasks, street detail and horizon depth in at least two wide views. Count what is visible separately from what is instantiated. Check terrain boundaries on the whole route, especially after a camera turn. Run `node tests/test_work_crew.mjs TAKE_DIRECTORY` from the skill folder.
+
 ## Primary visual references
 
 The user approved two primary Cycles stills on 2026-12-14. Open the relevant image when planning the setting or entering set building or lighting directly. Use both in mixed scenes. For a lakeside town, match the buildings, dock and boats to City Crossing and the lake, shore, trees and distant mountains to Glacial Shore. Light the whole view with one consistent sky, key direction, exposure and story time.
