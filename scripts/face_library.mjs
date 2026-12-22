@@ -1,9 +1,21 @@
 // Select by exact catalog ID. Keep the Three.js selector and all of its PNG dependencies together.
 import {lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 
 const usage = 'face_library.mjs list [words...] | stage NEW_FOLDER popular/ID ... [--library DIRECTORY]';
+const helpers = dirname(fileURLToPath(import.meta.url));
+
+// Expose the existing eye/cheek pass only in the staged copy. Leave vault sources intact.
+function portraitSelector(root) {
+    const selector = readSource(root, 'popular-faces.mjs').toString('utf8');
+    const boundary = "  if (amount === 0 || face.pose === 'open') {";
+    if (selector.split(boundary).length !== 2)
+        throw Error('Face selector changed. Check the portrait/mouth boundary before staging.');
+    return selector.replace(boundary, '  if (amount === -1) return\n' + boundary)
+        + '\nexport { drawFace, loadPack, picture, skin }\n';
+}
 
 function stage(root, pack, index, [folder, ...ids]) {
     if (!folder || !ids.length) throw Error(usage);
@@ -18,7 +30,9 @@ function stage(root, pack, index, [folder, ...ids]) {
     // Read every input before creating the destination, including files shared by several faces.
     const files = new Map([
         ['popular-faces.json', JSON.stringify({...pack, faces}, null, 2) + '\n'],
-        ['popular-faces.mjs', readSource(root, 'popular-faces.mjs')],
+        ['popular-faces.mjs', portraitSelector(root)],
+        ['talking_faces.mjs', readSource(helpers, 'talking_faces.mjs')],
+        ['speech_cues.mjs', readSource(helpers, 'speech_cues.mjs')],
     ]);
     for (const file of images) {
         if (typeof file !== 'string' || !/^png\/[\w-][\w .'-]*\.png$/.test(file))

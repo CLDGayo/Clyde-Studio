@@ -50,7 +50,7 @@ def _records():
     for project in sorted(LIBRARY.iterdir()):
         if not project.is_dir() or project.is_symlink() or project.name.startswith(".") or project == OUTPUT:
             continue
-        for qa in (project / "qa", project / "04_blender/qa"):
+        for qa in (project / "qa", project / "04_three/qa", project / "04_blender/qa"):
             if not qa.is_dir():
                 continue
             for path in sorted(qa.rglob("*")):

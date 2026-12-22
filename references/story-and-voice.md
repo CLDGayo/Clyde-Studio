@@ -50,11 +50,23 @@ The December 15, 2026 study compared ten high-view Shorts with ten distinct lowe
 
 ### Choose distinct premises
 
-When the premise is open, give ten one-line hooks or the requested count. Pair each title with a striking, filmable situation and a personal question it raises. Keep the answer out of the pitch. Honor the requested theme, setting and tone. When the premise is already chosen, develop it directly.
+For every Step 1 request, including idea-only batches and full stories, [resolve the story format](story-formats.md#choose-the-format) before drafting. If the choice is missing, ask and wait. Honor the requested format, count, theme, setting and tone. When the premise is open, give ten one-line hooks or the requested count. Label each pitch with its primary format beside the working title. Pair it with a striking, filmable situation and a personal question it raises. Keep the answer out of the pitch. When the premise is already chosen, develop it directly.
 
 Before showing a batch, compare the ideas side by side and against recent scripts, story notes and unproduced drafts such as `output/Ten Stories from Clyde.md` when available. Include the way the magic works and who receives the payoff. For example, changing a snowball to a shell while keeping a sound memory for Grandpa may still repeat the same emotional idea. Look at what Clyde wants, who wants something different, what creates the conflict, how the clue pays off and the last image. If swapping the prop and names makes two plots interchangeable, change the cause, decision or outcome in the unapproved draft. Rotate supporting roles for a reason. Keep family or familiar characters when their relationship matters. A new setting alone does not make the same rescue fresh.
 
 If only ideas or stories are requested, deliver those and stop. Defer production decisions such as render fallbacks to production. A pacing profile alone never requires a particular setting. For the selected production story use the existing beat table to show how each event changes the viewer’s understanding or Clyde’s options. Note which early image will return and how it changes. Include approximate timing and the chosen settings for approval. Preserve an approved outline. If the selection is a user-supplied or previously drafted script, check its actual narration in Step 2.
+
+### Critique each premise
+
+In Step 1, read each idea as a first-time viewer. Use the existing SensBlox comparison and originality check. Hide the format label and apply its [story test](story-formats.md#build-the-story). Can the opening image explain the problem? Why does Clyde care? Does the pressure build through his choices? Could the viewer recognize the early clue when it returns? Would the last image feel earned? Judge only what the pitch or outline establishes. Flag an unanswered question as a risk when the evidence is still missing.
+
+Keep the one-line hook intact. Beneath it, show one or two spoiler-free sentences identifying a specific strength, the most consequential weakness or risk, and one filmable fix. For a batch, recommend one idea and explain its advantage using the same criteria. For a supplied or already chosen premise, focus on that story. Respect explicit output limits and locked choices.
+
+**Example critique**
+
+“Clyde’s shadow boarding the bus without him makes the mystery clear at once, but we don’t know why he needs to catch it. Show his little sister saving him a seat as the doors close.”
+
+Carry the main concern into the chosen story’s existing beat-table notes. Point to the beat that addresses it or mark a suggested change to locked material for the user's decision. Keep this qualitative and within the usual Step 1 review. Leave the scored retention review and PASS or REVISE verdict to Step 2.
 
 ## Script and cue inventory
 
@@ -101,7 +113,7 @@ Fix mismatches, then run the audit below. In the result, state the tone and how 
 
 | Check | Evidence to identify in this draft |
 | --- | --- |
-| Promise and world | The first image, the rule or surprising situation and an ordinary consequence that matters later. |
+| Promise and world | The first image, the rule or surprising situation and an ordinary consequence that matters later. Where Step 1 selected a [format](story-formats.md#build-the-story), point to the action that delivers its promise. |
 | Personal stakes | What Clyde wants, why it matters to him and what could change for someone else. |
 | Curiosity and causality | The question viewers carry, what they might initially believe and the discovery that changes their understanding. Trace how it affects the next action. |
 | Fair setup and payoff | Pair a specific early line or visual cue with its later return. Remove the early clue in thought. Does the resolution lose meaning, or could a surprise fact still solve everything? |

@@ -414,7 +414,7 @@ def test_glitch_fixture():
     assert [s["id"] for s in report["shots"]] == [name for name, _ in SHOTS]
     by_shot = {}
     for f in report["findings"]:
-        assert set(f) == FINDING_KEYS, f
+        assert set(f) - {"objects"} == FINDING_KEYS, f  # objects: only when one finding covers several parts
         by_shot.setdefault(f["shot"], []).append(f)
     problems = []
     for shot, _ in SHOTS:
@@ -442,9 +442,11 @@ def test_glitch_fixture():
     pop = by_shot["stutter"][0]  # Lowertorso, Head, Arm and Tag jump together, then Arm: one finding, worst value, the count
     assert pop["object"] == "Rig" and pop["bone"] is None and pop["unit"] == "m/s2" and abs(pop["value"] - 0.6 * FPS ** 2) < 0.1 \
         and pop["detail"].startswith("4 POSE_POPs") and "worst Tag:" in pop["detail"], pop
+    assert "objects" not in pop, pop  # Tag is off screen and only warns, so the rig's name says it all
     props = {f["object"]: f for f in by_shot["propstutter"]}  # Crate, Lid and Tail under Cart; Barrel; each pin alone
     assert set(props) == {"Cart", "Barrel", "Pin1", "Pin2", "Late"} and abs(props["Cart"]["value"] - 0.5 * FPS ** 2) < 0.1 \
         and props["Cart"]["detail"].startswith("3 POSE_POPs on this object and its children; worst Tail:"), props
+    assert props["Cart"]["objects"] == ["Crate", "Lid"] and "objects" not in props["Barrel"], props
     leak = {(f["object"], f["bone"]): (f["unit"], f["value"]) for f in by_shot["leak"]}
     assert leak[("PropL", None)][0] == "m" and leak[("PropL", None)][1] > 0.45, leak
     assert leak[("Rig", "Arm")][0] == "deg" and leak[("Rig", "Arm")][1] > 25, leak

@@ -2,6 +2,10 @@
 
 Run as a background Blender script with --plan, --output, and optionally
 --mode export and --audio after Blender's `--` separator. The saved blend is read-only.
+
+A cut built in Three.js names source.take, binding and transfer in its plan instead of an audit manifest. Its camera,
+picture and stray-object findings are collected for finish_gate.py, which decides whether --mode export may run.
+--mode preview renders that whole cut at a quarter of its size and 2 samples for the playback review.
 """
 
 import argparse
@@ -13,6 +17,7 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from fnmatch import fnmatchcase
 from fractions import Fraction
 from pathlib import Path
 
@@ -31,14 +36,18 @@ from fast_eevee_scene import (  # noqa: E402
     evaluate_render_graph,
     triangles_in_graph,
 )
+from finish_gate import FinishBlocked, check as check_finish, runs, unjudged  # noqa: E402
 from prepreview_audit import blueprint_approval_path, require_pass, visual_findings  # noqa: E402
-from production_blueprints import verify_approval  # noqa: E402
-from production_review import verify_review  # noqa: E402
+from prepreview_framing import SURFACES, _bounds, _pictured_instances, _screen_rect  # noqa: E402
+from production_blueprints import _read_json as read_json, _sha256 as file_sha256, verify_approval  # noqa: E402
+from production_review import FINISH, verify_review  # noqa: E402
+from three_workprint import inputs as take_inputs  # noqa: E402
 from world_state import load_world_state, render_object_names  # noqa: E402
 
 
 TIMED_FRAMES = 10
 CAP_SECONDS = 7200
+PREVIEW_SAMPLES = 2
 STILLS = 8  # runs of at least this many frames in which nothing changes are drawn once; 0 draws every frame
 FRAME_DIGITS = 6
 BT709 = 'scale=out_color_matrix=bt709:out_range=tv'
@@ -173,6 +182,63 @@ def verify_audit_routes(plan_path, plan, blend, ledger_path, fps, mode):
     return manifest_path, hashlib.sha256(manifest_bytes).hexdigest(), blueprint_path
 
 
+class NoLedger:
+    """A Three.js cut whose world state is not mapped to Blender: its verified transfer says who is on stage."""
+
+    def validate_culling(self, shot, _layer):
+        if shot['cull_collections']:
+            raise ValueError(f'{shot["id"]} can only cull collections named in a mapped source.world_state.')
+
+    def check_frame(self, *_args, **_kwargs):
+        return []
+
+
+def verify_three_route(plan_path, plan, blend, fps, mode):
+    """Bind the plan to its verified Three.js transfer. An export also needs its finish review and Step 12 record."""
+    source = plan['source']
+    # Everything in the plan that changes the picture: the export must match the preview that was reviewed.
+    picture = dict(look=plan.get('look', 'photoreal'), world_state=source.get('world_state'),
+                   added_objects=plan.get('added_objects', []),
+                   shots=[{key: shot[key] for key in ('id', 'start', 'end', 'scene', 'view_layer', 'camera', 'shadow_key',
+                                                      'cull_collections')} for shot in plan['shots']])
+    take_path, binding_path, transfer_path = (source_path(plan_path, source, key) for key in ('take', 'binding', 'transfer'))
+    take, _, hashes = take_inputs(take_path)
+    verify_format('take', take, against=plan)
+    binding, transfer = read_json(binding_path), read_json(transfer_path)
+    staged = transfer_path.with_name('transfer.blend')
+    if (any(binding.get(key) != value for key, value in dict(
+            hashes, type='Blender binding evidence', blend_sha256=file_sha256(blend),
+            transfer_sha256=file_sha256(transfer_path)).items()) or transfer['blend_sha256'] != file_sha256(staged)):
+        raise ValueError('Run three_handoff.py verify on this saved finishing file before rendering it.')
+    if (plan['range_start'], plan['range_end'], fps) != (take['start'], take['end'], take['fps']):
+        raise ValueError('The render plan must cover the whole take at its frame rate.')
+    with bpy.data.libraries.load(str(staged)) as (saved, _):
+        known = {*saved.objects}
+    added = picture['added_objects']  # approved dressing: exact names or * patterns
+    if any(not pattern.strip('*?') for pattern in added):
+        raise ValueError('Name the approved dressing in added_objects: a bare * would switch off the stray-object check.')
+    strangers = {obj.name for obj in bpy.data.objects if obj.type in SURFACES and obj.name not in known
+                 and not any(fnmatchcase(obj.name, pattern) for pattern in added)}
+    for shot in plan['shots']:
+        # One take shot may be split where its key light changes.
+        owner = next((s for s in take['shots'] if s['start'] <= shot['start'] and shot['end'] <= s['end']), None)
+        if owner is None or owner['camera'] != shot['camera']:
+            raise ValueError(f'{shot["id"]} does not follow the shots and cameras of the take.')
+        shot.update(take_shot=owner['id'], last_of_take_shot=shot['end'] == owner['end'], found=[], strangers=strangers,
+                    preview=mode == 'preview')
+    rows = None
+    if mode == 'export':
+        review_path = source_path(plan_path, source, 'finish_review')
+        if review_path.name != FINISH:
+            raise ValueError(f'source.finish_review must be the {FINISH} that Step 12 recorded.')
+        review = check_finish(review_path, blend=blend, take=take_path)
+        reviewed, rows = review['picture'] or {}, review['rows']
+        if changed := [key for key, value in picture.items() if reviewed.get(key) != value]:
+            raise ValueError(f'The plan changed after its preview was reviewed ({", ".join(changed)}). Preview and review it again.')
+        verify_review(review_path.parent)
+    return take_path, rows, picture
+
+
 def trial_plan(plan, selection, frame):
     shot_id, camera_name = selection
     shot = next((row for row in plan['shots'] if row['id'] == shot_id), None)
@@ -233,6 +299,14 @@ def picture_scene(shot, samples, fps, ledger):
             scene.frame_set(shot['start'])
             configure_scene(scene, samples=samples, shadow_key=shot['shadow_key'], fps=fps,
                             **shot.get('render_format', {}))
+            scene.render.resolution_percentage = 25 if shot.get('preview') else 100
+            if shot.get('preview'):
+                # Each sample draws the whole scene again, so a quarter-size frame costs as much as a full one: Dad Dives
+                # Into Lava took 4.0 s at 8 samples and 1.1 s at 2, with no difference to see at phone size.
+                scene.eevee.taa_render_samples = PREVIEW_SAMPLES
+            if 'take_shot' in shot:
+                # Three.js tracks run on across a cut. Blur that only looks ahead keeps the old place out of the first frame.
+                scene.render.motion_blur_position = 'START'
             mute_compositor_file_outputs(scene)
             # Editing a marker can reselect the scene camera. Always set the camera last.
             for marker, _ in bindings:
@@ -246,15 +320,29 @@ def picture_scene(shot, samples, fps, ledger):
 
 
 def inspect_picture_frame(scene, layer, ledger, shot, frame, render_names, check_shadow_key):
+    found = shot.get('found')  # a Three.js cut lists its findings for the finish review; an audited cut stops at one
+
     def inspect(graph):
         problems = ledger.check_frame(scene, layer, graph, shot, frame, render_names=render_names)
-        if problems:
+        if problems and found is None:
             raise OccupancyError(shot['id'], frame, problems)
         triangles = triangles_in_graph(graph, shadow_key=shot['shadow_key'] if check_shadow_key else None)
         if triangles > TRIANGLE_BUDGET:
             raise GeometryBudgetError(shot['id'], frame, triangles)
         findings = visual_findings(scene, graph, scene.camera, shot, frame)
-        if findings:
+        if found is not None:
+            findings += [('WORLD_OCCUPANCY', detail, (entity_id,)) for entity_id, detail in problems]
+            strays = set()
+            if shot['strangers']:
+                camera = scene.camera.evaluated_get(graph)
+                inverse = camera.matrix_world.normalized().inverted_safe()
+                strays = {item.object.original.name for item in _pictured_instances(graph, render_names)
+                          if item.object.original.name in shot['strangers']
+                          and _screen_rect(scene, camera, inverse, _bounds(item.object, item.matrix_world)) is not None}
+            if strays:
+                findings.append(('STRAY_OBJECT', 'Not in the Three.js transfer or the plan\'s added_objects.', strays))
+            found.extend((shot['take_shot'], frame, code, detail, names) for code, detail, names in findings)
+        elif findings:
             code, detail, names = findings[0]
             subjects = f" ({', '.join(names)})" if names else ""
             raise ValueError(f"{shot['id']} f{frame} {code}: {detail}{subjects}")
@@ -403,6 +491,11 @@ def render_span(shot, first, last, output, samples, fps, ledger, *, still=()):
                     shutil.copyfile(picture, output / f'{frame:0{FRAME_DIGITS}d}.png')
                     verified.add(frame)
                     copied += 1
+        if last == shot['end'] and shot.get('last_of_take_shot'):
+            # Looking ahead from this frame would reach into the next shot, so it has no blur.
+            blur, scene.render.use_motion_blur = scene.render.use_motion_blur, False
+            draw(last, last)
+            scene.render.use_motion_blur = blur
         draw(first, last)  # what exists by now is not drawn again
     for frame in range(first, last + 1):
         path = output / f'{frame:0{FRAME_DIGITS}d}.png'
@@ -508,20 +601,32 @@ def run(plan_path, output, mode, audio, *, camera_trial=None, trial_frame=None):
     plan, blend, fps, samples = load_plan(plan_path)
     if (mode == 'trial') != (camera_trial is not None) or (trial_frame is not None and mode != 'trial'):
         raise ValueError('Use --camera-trial SHOT CAMERA and optional --trial-frame only in trial mode.')
-    ledger_path = source_path(plan_path, plan['source'], 'world_state')
-    ledger_hash = hashlib.sha256(ledger_path.read_bytes()).hexdigest()
-    ledger = load_world_state(ledger_path, plan['shots'])
-    manifest_path, manifest_hash, blueprint_path = verify_audit_routes(plan_path, plan, blend, ledger_path, fps, mode)
-    blueprint_hash = hashlib.sha256(blueprint_path.read_bytes()).hexdigest()
+    three = 'take' in plan['source']
+    if mode == 'preview' and not three:
+        raise ValueError('Use the guarded prepreview_audit.py preview for a cut with an audit manifest.')
+    if three and 'world_state' not in plan['source']:
+        ledger_path, ledger = None, NoLedger()
+    else:
+        ledger_path = source_path(plan_path, plan['source'], 'world_state')
+        ledger = load_world_state(ledger_path, plan['shots'])
+    rows = None
+    if three:
+        manifest_path, rows, picture = verify_three_route(plan_path, plan, blend, fps, mode)
+        blueprint_path = source_path(plan_path, plan['source'], 'blueprint_approval')
+        verify_approval(blueprint_path)
+    else:
+        manifest_path, _, blueprint_path = verify_audit_routes(plan_path, plan, blend, ledger_path, fps, mode)
+    locked = {path: file_sha256(path) for path in (ledger_path, manifest_path, blueprint_path) if path}
     picture_plan = plan
     if camera_trial is not None:
         picture_plan, trial_frame = trial_plan(plan, camera_trial, trial_frame)
-    window = benchmark_window(plan) if mode in ('benchmark', 'export') else None
-    ffmpeg = shutil.which('ffmpeg') if mode == 'export' else None
-    if mode == 'export' and not (ffmpeg and shutil.which('ffprobe')):
+    movie = mode in ('export', 'preview')
+    window = benchmark_window(plan) if movie or mode == 'benchmark' else None
+    ffmpeg = shutil.which('ffmpeg') if movie else None
+    if movie and not (ffmpeg and shutil.which('ffprobe')):
         raise RuntimeError('Install FFmpeg and FFprobe before starting an export.')
-    if audio is not None and (mode != 'export' or not audio.is_file()):
-        raise ValueError('--audio must be an existing mix file for export mode.')
+    if audio is not None and not (movie and audio.is_file()):
+        raise ValueError('--audio must be an existing mix file for export or preview mode.')
 
     start, end = plan['range_start'], plan['range_end']
     frame_count = end - start + 1
@@ -531,10 +636,16 @@ def run(plan_path, output, mode, audio, *, camera_trial=None, trial_frame=None):
     destination = output / 'fast_eevee_report.json'
     report = dict(status='running', mode=mode, blend=str(blend), fps=fps, samples=samples,
                   range_start=start, range_end=end, frame_count=frame_count, triangle_budget=TRIANGLE_BUDGET,
-                  world_state=str(ledger_path), world_state_sha256=ledger_hash,
-                  audit_manifest=str(manifest_path), audit_manifest_sha256=manifest_hash,
-                  blueprint_approval=str(blueprint_path), blueprint_approval_sha256=blueprint_hash,
+                  blueprint_approval=str(blueprint_path), blueprint_approval_sha256=locked[blueprint_path],
                   **render_format(plan))
+    route = 'take' if three else 'audit_manifest'
+    report.update({route: str(manifest_path), f'{route}_sha256': locked[manifest_path]})
+    if ledger_path:
+        report.update(world_state=str(ledger_path), world_state_sha256=locked[ledger_path])
+    if three:
+        report.update(blend_sha256=file_sha256(blend), picture=picture)
+        if mode == 'preview':
+            report['samples'] = PREVIEW_SAMPLES
     if camera_trial is not None:
         report['camera_trial'] = dict(shot=camera_trial[0], camera=camera_trial[1], frame=trial_frame)
     with destination.open('x', encoding='utf-8') as stream:
@@ -545,20 +656,23 @@ def run(plan_path, output, mode, audio, *, camera_trial=None, trial_frame=None):
         if previous_texture_limit != 'CLAMP_1024':
             preferences.gl_texture_limit = 'CLAMP_1024'
         report['geometry'] = inspect_geometry(picture_plan, samples, fps, window, ledger, trial_frame)
-        if (hashlib.sha256(ledger_path.read_bytes()).hexdigest() != ledger_hash
-                or hashlib.sha256(manifest_path.read_bytes()).hexdigest() != manifest_hash
-                or hashlib.sha256(blueprint_path.read_bytes()).hexdigest() != blueprint_hash):
-            raise RuntimeError('The ledger, audit manifest, or blueprint receipt changed during preflight. Revalidate before rendering.')
+        if any(file_sha256(path) != digest for path, digest in locked.items()):
+            raise RuntimeError('The ledger, take, audit manifest, or blueprint receipt changed during preflight. Revalidate before rendering.')
         verify_approval(blueprint_path)
+        if three:
+            report['findings'] = runs(note for shot in picture_plan['shots'] for note in shot['found'])
+            if rows is not None and (missed := unjudged(report['findings'], rows)):
+                raise FinishBlocked(missed)
         report['occupancy_frames'] = sum(shot['end'] - shot['start'] + 1 for shot in picture_plan['shots'])
         report['shared_materials'] = share_materials(  # parsed first, so no name hides behind an escape
-            ''.join(str(json.loads(path.read_text(encoding='utf-8'))) for path in (ledger_path, manifest_path)))
+            ''.join(str(json.loads(path.read_text(encoding='utf-8'))) for path in (ledger_path, manifest_path) if path))
         if window is not None:
             benchmark(window, frame_count, report, output, samples, fps, ledger)
             write_report(destination, report)
-        if mode == 'export':
+        if movie:
             folder = render_cut(plan['shots'], report, output, samples, fps, ledger)
-            report['video'] = str(encode(ffmpeg, folder, output, start, frame_count, fps, audio))
+            video = encode(ffmpeg, folder, output, start, frame_count, fps, audio)
+            report.update(video=str(video), video_sha256=file_sha256(video))
         elif mode == 'trial':
             folder = output / 'frames'
             folder.mkdir()
@@ -585,7 +699,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
-    parser.add_argument('--mode', choices=('inspect', 'benchmark', 'export', 'trial'), default='benchmark')
+    parser.add_argument('--mode', choices=('inspect', 'benchmark', 'preview', 'export', 'trial'), default='benchmark')
     parser.add_argument('--audio', type=Path)
     parser.add_argument('--camera-trial', nargs=2, metavar=('SHOT', 'CAMERA'))
     parser.add_argument('--trial-frame', type=int)

@@ -701,6 +701,7 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
                 **worst, "object": rig, "bone": worst["bone"] if worst["object"] == rig else None,
                 "severity": "fail" if any(f["severity"] == "fail" for f in group) else "warn",
                 "on_screen": any(f["on_screen"] for f in group),
+                "objects": sorted({f["object"] for f in group if f["severity"] == "fail"} or {f["object"] for f in group}),
                 "detail": f"{len(group)} POSE_POPs on this {'rig and its meshes' if rig in names else 'object and its children'}"
                           f"; worst {' '.join(x for x in (worst['object'], worst['bone']) if x)}: {worst['detail']}"}
     kept = {}  # collapse consecutive frames of one glitch: first frame, worst value; a rig's pops whatever the part,
@@ -711,9 +712,14 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
     for f in sorted(unique.values(), key=lambda f: (*merge_key(f)[:2], merge_key(f)[2] or "", f["frame"])):
         key = merge_key(f)
         last = kept.get(key)
+        f.setdefault("objects", [f["object"]])  # every part behind the finding, so one name never hides the others
         if last and 0 <= f["frame"] - last["_end"] <= step:
             last["value"] = min(last["value"], f["value"]) if f["unit"] == "dot" else max(last["value"], f["value"])
             last["_end"] = f["frame"]
+            if f["severity"] == last["severity"]:
+                last["objects"] = sorted({*last["objects"], *f["objects"]})
+            elif f["severity"] == "fail":
+                last["objects"] = f["objects"]
             last["severity"] = "fail" if "fail" in (last["severity"], f["severity"]) else "warn"
             last["on_screen"] = last["on_screen"] or f["on_screen"]
             continue
@@ -722,6 +728,8 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
         out.append(f)
     for f in out:
         f.pop("_end", None)
+        if f.get("objects") == [f["object"]]:
+            del f["objects"]
     return {"id": sid, "scene": scene.name, "camera": cname, "start": shot["start"], "end": shot["end"],
             "moving_fraction": round(fraction, 4), "peak_camera_accel": round(max(lin), 4)}
 

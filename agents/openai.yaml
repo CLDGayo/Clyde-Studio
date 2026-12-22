@@ -1,4 +1,4 @@
 interface:
-  display_name: "Kreelux"
+  display_name: "Kreelux 1.2"
   short_description: "Write Clyde stories, animate in Three.js and render in Blender"
-  default_prompt: "Use $kreelux to create an original Clyde story, score the script and full cut, model, animate, preview and repair in Three.js, then add photorealistic textures and lighting and render in Blender."
+  default_prompt: "Use $kreelux to create an original Clyde story and score the script and full cut. Reuse approved assets and search the Creator Store through Roblox Studio MCP before building missing assets. Model, animate, preview and repair in Three.js, then add photorealistic textures and lighting and render in Blender."

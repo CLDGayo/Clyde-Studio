@@ -2,13 +2,15 @@
 
 Use a fresh take directory for each revision. Keep earlier scenes, diagnostic results, movies and the user's comments. The first movie lets the user judge the story. Only the final verified cut can pass Step 11.
 
+**A cut built in Three.js passes Steps 10, 11 and 13 at the [finish line](finish-line.md).** It shares the motion audit, repair limit, playback checks and Checkpoint 3 below. The strict `preexecution`, `prepreview` and `review` reports are for episodes animated in Blender.
+
 ## Run the gates
 
 1. **Step 8.** On new videos verify the approved cues, IDs, model dimensions, contacts, scene state and camera routes against the saved [Three.js scene](three-animation.md#animate-the-whole-cut). Resolve technical mapping blockers. [Block the whole episode from contacts](animation-and-collisions.md#animate-in-three-passes), sample without rendering and finish every performance through the ending. Save editable JS, the complete take and the workprint manifest. Log defects for Step 10. For an existing plan with native Step 8 preflight, retain that check.
 2. **Step 9.** Show the [full rough cut](#first-human-review) before any picture or motion fixes. Preserve it unchanged. A failed quality check does not prevent this handoff.
-3. **Step 10.** After the user responds, [check and repair in Three.js only](three-animation.md#repair-in-threejs). Combine their feedback, original diagnostics, Step 8 findings and shot-camera playback over the whole take. Preserve failures, frame runs and incomplete coverage. [Reserve a whole-video round](#scoped-re-audits-and-the-repair-limit) before editing. If no repair is needed, keep the reviewed take. Verify the completed cut in Three.js before transfer.
-4. **Step 11.** [Transfer the verified cut and apply the photorealistic finish](three-animation.md#transfer-and-finish-in-blender). Run native `preexecution`, full [motion](#motion-audit) checks and diagnostic prepreview. For a defect return to Three.js under the same repair limit. Require passing picture and motion checks on the corrected revision. Render face probes and require a strict full-range `prepreview` in background Blender. This checks the saved scene, cameras, meshes, constraints, Actions, collection state and [render-graph picture](#render-graph-picture-checks). Run `render_checked_preview(manifest_file, output_dir)` on the passing revision. It validates all routes and writes `preview_frames/`. Assemble the complete guarded preview with approved audio and draft captions. Never submit diagnostic frames or a composite of different revisions as certified evidence.
-5. Watch the guarded preview at normal speed. Complete [shot and playback checks](#step-11-contact-sheet-and-playback-gate) including Checkpoint 3. Run `review` and require `require_pass(..., stage="review")` on the same saved revision before presenting the verified result, Step 12 or export. Further changes consume the remaining repair budget and require fresh matching reports. Check details such as faces, signs and ray-traced water at production settings. Keep the existing Step 12 and Step 13 gates.
+3. **Step 10.** After the user responds, [check and repair in Three.js only](three-animation.md#repair-in-threejs). Combine their feedback, original diagnostics, Step 8 findings and shot-camera playback over the whole take. Preserve failures, frame runs and incomplete coverage. [Reserve a whole-video round](#scoped-re-audits-and-the-repair-limit) before editing. [Repair only what a viewer can see](finish-line.md#sort-what-was-found) and log the rest. If no repair is needed, keep the reviewed take. Verify the completed cut in Three.js before transfer.
+4. **Step 11.** [Transfer the verified cut and apply the photorealistic finish](three-animation.md#transfer-and-finish-in-blender) and pass the [finish line](finish-line.md#step-11-prove-one-saved-file). For a defect return to Three.js under the same repair limit.
+5. **Episodes animated in Blender** skip item 4. Run native `preexecution`, full [motion](#motion-audit) checks and diagnostic prepreview. Require passing picture and motion checks on the corrected revision. Render face probes and require a strict full-range `prepreview` in background Blender. This checks the saved scene, cameras, meshes, constraints, Actions, collection state and [render-graph picture](#render-graph-picture-checks). Run `render_checked_preview(manifest_file, output_dir)` on the passing revision. It validates all routes and writes `preview_frames/`. Assemble the complete guarded preview with approved audio and draft captions. Never submit diagnostic frames or a composite of different revisions as certified evidence. Watch the guarded preview at normal speed. Complete [shot and playback checks](#step-11-contact-sheet-and-playback-gate) including Checkpoint 3. Run `review` and require `require_pass(..., stage="review")` on the same saved revision before presenting the verified result, Step 12 or export. Further changes consume the remaining repair budget and require fresh matching reports. Check details such as faces, signs and ray-traced water at production settings. Keep the existing Step 12 and Step 13 gates.
 
 **Editorial review alongside the existing checks.** In Step 9 put the complete movie first. Invite timestamped feedback on when the premise clicked, where the next choice became predictable or confusing, and whether the ending landed. After the response, merge supported issues into the Step 10 batch. During Step 11 use the [retention scorecard](retention-scorecard.md) on the actual reviewed cut, including the planned long passages, three decisive cues, any unexplained gap and the ending. Recheck the script assumptions against the visible action. Cite the evidence in `qa/review_log.md`. Draft captions or an unfinished mix can leave audio unrated until delivery. A low score by itself never opens a repair round or changes a gate.
 
@@ -82,7 +84,7 @@ A finding is on screen when the object renders on that frame and projects into t
 
 Soles come from foot meshes that render on the frame (bone-parented, else the evaluated skin's foot-weighted vertices), else the bone; a foot whose sole meshes all hide is skipped that frame. Support is the walkable face (up to 60° steep) the sole stands on or sinks into, never an underside but a flipped-normal floor. A skinned foot also plants while its bone head holds still and its sole touches or sinks; its slide is judged on the head.
 
-For Step 11 evidence, the report must audit the saved revision (`blend_sha256` matches the reviewed file), name the shot's scene, use step 1, cover the shot's range, and have no `fail` inside the shot's frames.
+For Step 11 evidence, the report must audit the saved revision (`blend_sha256` matches the reviewed file), name the shot's scene, use step 1 and cover the shot's range. In a Three.js cut each on-screen `fail` needs a [judgement](finish-line.md#sort-what-was-found); strict certification allows none inside the shot's frames.
 
 ## Read-only diagnostics on incomplete plans
 
@@ -94,9 +96,9 @@ A strict `prepreview` run on a draft manifest or bookkeeping error records `audi
 
 ## Scoped re-audits and the repair limit
 
-Check the original full take in Three.js after human review. Keep native diagnostics, motion reports and strict certification in Step 11. The full audit checks every approved frame and samples halfway between frames during aperture passes.
+Check the original full take in Three.js after human review. Keep the motion audit and the finish line in Step 11. The full audit checks every approved frame and samples halfway between frames during aperture passes.
 
-To diagnose a finishing discrepancy without editing the scene, add `--shots S01 S02` or `--frame-range 125 160`. The audit adds neighboring cut frames and any context stateful cues need, and may evaluate earlier physics frames. A scoped report is diagnostic. Certify the same saved revision over the whole range before the guarded Step 11 preview.
+For an episode animated in Blender, to diagnose a finishing discrepancy without editing the scene, add `--shots S01 S02` or `--frame-range 125 160`. The audit adds neighboring cut frames and any context stateful cues need, and may evaluate earlier physics frames. A scoped report is diagnostic. Certify the same saved revision over the whole range before the guarded Step 11 preview.
 
 For a camera trial, add `--camera-trial S01 'Balcony Camera'` instead of the other scopes. The camera must exist in the same scene and view layer. The trial keeps the Scene Block, culling, and occupancy, checks occupancy, framing, signage, and overlays over the shot, and writes `camera_trial_prepreview_diagnostic.json`. It is diagnostic evidence.
 
@@ -116,13 +118,13 @@ number = reserve_round(
 
 - One round is one planned batch followed by verification. Apply each planned correction once. Another edit after verification, a newly found issue or a regression needs the next round. Resume interrupted work on unfinished items only. No nested attempts, fresh budgets per code or shot, or automatic resets after user feedback. Pure bookkeeping (`*_INPUT`, `DRAFT`) is free. Always count picture edits.
 - **Repair only in Three.js.** Edit the responsible source module, preserve the original take and match both ends of the affected interval. Include shared controls and dependent shots. Avoid corrective layers on top of faulty motion.
-- **Verify before handoff.** Check dressed meshes, contacts, custody, collisions, camera visibility and movement across adjoining cuts against the original concerns in Three.js. Consolidate regressions once per round. Failed verification consumes the reserved round. Transfer only a passing full cut. If checks in Blender later expose a defect, return to the Three.js source with the remaining budget.
-- Use [interim comparisons](#interim-comparisons) to check changes. Keep unresolved evidence. Missing checks and partial coverage cannot certify a cut.
-- **Two automated rounds total per video.** If blockers remain after round two or `RepairLimitReached` occurs, stop automated edits. Show the latest available complete movie, its revision, any later unrendered changes, remaining shot IDs, timecodes, evidence and impact together. Ask for direction once. Additional work must be explicitly directed and scoped by the user. Log it separately and verify it. No new automatic rounds or waived final checks.
+- **Verify before handoff.** Check dressed meshes, contacts, custody, collisions, camera visibility and movement across adjoining cuts against the original concerns in Three.js. Consolidate regressions once per round. Failed verification consumes the reserved round. Transfer a full cut whose visible problems are fixed or [shipped by the user](finish-line.md#after-round-two-ask-once). If checks in Blender later expose a defect, return to the Three.js source with the remaining budget.
+- Use [interim comparisons](#interim-comparisons) to check changes. Keep unresolved evidence. Missing checks and partial coverage cannot finish a cut.
+- **Two automated rounds total per video.** If visible problems remain after round two or `RepairLimitReached` occurs, stop automated edits. Show the latest complete movie and [a clip of each remaining problem, and ask once: fix or ship](finish-line.md#after-round-two-ask-once). Findings that only a measurement shows are logged, not asked about. Additional work must be explicitly directed and scoped by the user. Log it separately and verify it. No new automatic rounds.
 
 ### Interim comparisons
 
-Inspect changed motion, adjacent cuts and shared dependencies in the Three.js player. Compare the same frames with the original review. Keep the original movie and WebGL captures separate from Blender caches. A changed GLB invalidates prior transfer evidence. Only the full current guarded Blender preview can certify the finished cut.
+Inspect changed motion, adjacent cuts and shared dependencies in the Three.js player. Compare the same frames with the original review. Keep the original movie and WebGL captures separate from Blender caches. A changed GLB invalidates prior transfer evidence. Only the full current Blender preview can finish the cut.
 
 ### Close shot review and repair
 
@@ -136,7 +138,7 @@ Inspect changed motion, adjacent cuts and shared dependencies in the Three.js pl
 
 Before Step 4, use the [Post-Step-3 blueprint gate](production-blueprints.md#validate-plans-and-record-approval) to verify approval and the locked timeline. The scaffolder also verifies the receipt before it reads scene state or writes drafts.
 
-**New episodes.** In Step 4 write the [workprint manifest](three-animation.md#plan-and-measure-once) and world ledger directly from the plans. Fill the actual JS camera and object names in Steps 5–8. The reviewed Step 9 manifest has no native scene requirement. Preserve it. Only during finishing in Step 11, after importing the verified Three.js scene, run the command below against a copy. Populate a separate native manifest and reconcile the inventory with the final Three.js routes, cues, cast, anchors, timings and ledger. Never overwrite the original ledger or workprint inputs.
+**New episodes.** In Step 4 write the [workprint manifest](three-animation.md#plan-and-measure-once) and world ledger directly from the plans. Fill the actual JS camera and object names in Steps 5–8. The reviewed Step 9 manifest has no native scene requirement. Preserve it. The [finish line](finish-line.md) needs no native manifest, so do not scaffold one. Never overwrite the original ledger or workprint inputs.
 
 **Existing plans with native setup.** Generate the inventory in Step 4 after scene and camera markers exist. Refresh in Step 8 if needed.
 
@@ -266,7 +268,7 @@ python3 tests/test_production_blueprints.py
 
 ## Step 11 contact-sheet and playback gate
 
-Apply this certification checklist in Step 11. Use it for finding issues in Step 10 without withholding the first movie in Step 9.
+Apply this checklist in Step 11. For a Three.js cut it is the reviewer's watch list, and the result goes in [`finish_review.json`](finish-line.md#step-11-prove-one-saved-file). The `review_evidence.json` format below is for episodes animated in Blender. Use it for finding issues in Step 10 without withholding the first movie in Step 9.
 
 Review the [animated cue against its planned result](animation-and-collisions.md#check-what-changes-on-screen). Reuse matching frames and evidence links across the eleven checks. For a repair, give reviewers the original finding, the affected interval and the relevant adjacent or dependent shots. Preserve the complete strict review and normal-speed playback. Avoid repeating unrelated investigations.
 
@@ -286,6 +288,8 @@ The certified review directory holds `review_evidence.json` with a `preview` MP4
 
 ### Checkpoint 3 climax contact sheet
 
+**For a Three.js cut**, build the sheet from preview frames of the payoff verbs. Check every image for readable hero faces and stray overlays, show the sheet to the user and name the PNG as `climax` in [`finish_review.json`](finish-line.md#step-11-prove-one-saved-file). The JSON, `review_cue_frames` and recertify rules below are for episodes animated in Blender.
+
 For a full-cut review, render a climax contact sheet from the actual shot cameras on the planned payoff verbs and add a `climax` object to `review_evidence.json`. Inspect every image for readable hero faces and for workprint, HUD, or debug overlays before setting the two booleans. Each shot and frame pair must be a manifest `review_cue_frames` entry and a `cues` entry with its decoded preview frame. Use the story's exact payoff verb. Check the neighboring frames first. Choose the actual visible event, such as the object crossing the rim, rather than a nearby anticipation frame. A correct timestamp alone cannot prove that the action reads. If the right frame is missing from the manifest, update the cue mapping under the revision rules and recertify before using the tile. Show the sheet to the user.
 
 ```json
@@ -301,7 +305,7 @@ For a full-cut review, render a climax contact sheet from the actual shot camera
 }
 ```
 
-Place each cue PNG at its original preview resolution, with labels outside the tiles, and record `tile` as the `[left, top]` pixel offset. The review compares tiles with cue PNGs and PNGs with the decoded preview. After both strict full-cut certificates pass, complete [Step 12](production-review.md) alongside the reports. Step 13 export verifies both certificates and the matching retrospective. Keep the retrospective separate from the audited manifest and evidence.
+Place each cue PNG at its original preview resolution, with labels outside the tiles, and record `tile` as the `[left, top]` pixel offset. The review compares tiles with cue PNGs and PNGs with the decoded preview. After the finish line, or both strict certificates for an episode animated in Blender, complete [Step 12](production-review.md) in the same folder. Step 13 export verifies them and the matching retrospective. Keep the retrospective separate from the audited manifest and evidence.
 
 ### Partial preview slates
 

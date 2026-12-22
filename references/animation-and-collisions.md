@@ -12,7 +12,7 @@ Begin Step 8 in execution mode after Checkpoint 1 passes. Use the [verified blue
 
 1. Check the saved Three.js graph, actors, controls, joints, constraints, camera paths, units, FPS, shot coverage, support surfaces and obstacles. Resolve actual names and bounds from the scene. In a Blender-only episode query the active scene and layer.
 2. Check each approved shot against the narration, word timestamps and scene. Verify its spoken cue, actor, set and props, timed motion, camera move, sound, first readable frame, contact witness, and starting, changing, and ending expressions. Mark where Clyde's goal, decisive action, and outcome read.
-3. Verify the complete cue and shot mapping before animating. Back up the editable source and relative dependencies. Keep geometry, materials, rest transforms and bindings intact. Run native `preexecution` in Step 11 for a new episode, or as scheduled for existing approved Blender plans.
+3. Verify the complete cue and shot mapping before animating. Back up the editable source and relative dependencies. Keep geometry, materials, rest transforms and bindings intact. Run native `preexecution` only for existing approved Blender plans, as scheduled.
 
 ## Validate the rig and action templates
 
@@ -25,6 +25,8 @@ Give each keyed channel and interval one authoritative Action or control. Inspec
 - Put replacements and habitual clothing on identifiable meshes. Record the original’s last visible frame and the replacement’s first. Only one alternative per wardrobe slot renders on any frame.
 
 ## Reuse and save Actions
+
+For Three.js R6 shots, check the [named catalog](r6-catalog.md) and [motion guide](r6-motion.md) alongside the vault index. Match the exact actor, contacts, control spaces and planned timing. Screen the incoming and outgoing transitions. The native Blender starter Actions, constraints and NLA examples below apply to legacy inspection and verification only. Never author new episode motion in Blender.
 
 - During integrated planning after Step 3, read `Roblox Second Brain/raw/animations/Kreelux/Kreelux Animation Index.md`. Match the movement to the rig, controls, duration, and contacts, and record the chosen Action and frame range in the shot plan. During Step 8, verify those choices against the actual rig and contacts, then apply them. The [starter library](../assets/Animations.blend) has `Walk_Clean`, `Climb_Stairs`, `Turn_InPlace`, `Sit_Bench`, `Counter_Handoff`, `Eat_Scoop`, `Talk_Gesture`, `Skate_Glide`, `Fall_Hold`, `Flail`, `Cheer`, `Crawl`, and the `Idle_Breathe` layer. Every body Action keys `Fancy Feet` on, whatever the rig's default; on a rig without it the applier skips that curve and says so. Key new motion only for beats the library cannot cover.
 - **Stepped stop-motion Actions are style experiments.** Never retime a CONSTANT or on-twos Action into a production scene. The applier refuses them.
@@ -73,7 +75,7 @@ Frames at 24 fps; scale by FPS ÷ 24.
 | --- | --- |
 | Fall | Tip over 3–7 frames, then hold the flat pose at least 4 frames with no rebound. Spray and the impact sound land on the contact frame. Loose pieces settle. |
 | Worry before a fall | Worried face 2–3 frames before the tip. |
-| Emoting face | Swap decals every 1–2 frames while emoting; hold while calm. Mouths flap every 2 frames during speech, without lip-sync. |
+| Emoting face | Change expression on the reaction beat and hold while calm. Time [mouth shapes](talking-faces.md) to the visible speaker’s sounds and close the lips during pauses. |
 | Gesture | One sweep with a hold, on its word: a wave is about 7 frames out, 3–4 held, 6 back. |
 | Overlap | Arms trail the body by 1–2 frames. |
 
@@ -186,4 +188,4 @@ On a legacy resume, preserve the approved story, timing, poses, assets and previ
 2. **Repairs.** Follow [Three.js repairs](three-animation.md#repair-in-threejs). Reserve one [whole-cut round](prepreview-audit.md#scoped-re-audits-and-the-repair-limit) before editing. Check the grouped corrections, planned contacts and neighboring intervals in the Three.js player. Transfer the verified cut only in Step 11.
 3. **Captures.** Take shot-camera screenshots of Start, Anticipation, Apex, Impact, Settle, and the tightest clearances, plus a wireframe view with proxies visible. Report the backup path, range, checked pairs, fixes, and remaining issues.
 4. **Playback.** Play the range with narration at normal speed through at least one cut and key interaction. Step through contacts and reveals from the saved shot camera.
-5. **Certify** with the strict [prepreview audit](prepreview-audit.md#run-the-gates) over the full approved range before the guarded Step 11 preview.
+5. **Finish** the full approved range at the [finish line](finish-line.md) in Step 11. An episode animated in Blender uses the strict [prepreview audit](prepreview-audit.md#run-the-gates).

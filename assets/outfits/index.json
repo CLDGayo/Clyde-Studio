@@ -1,0 +1,101 @@
+{
+  "source": "Original Kreelux Three.js outfits, R6 neutral pivots, +Y up, +Z forward",
+  "outfits": [
+    {
+      "id": "hoodie",
+      "name": "Weekend hoodie",
+      "category": "Casual",
+      "color": "#1a897f",
+      "file": "hoodie.glb",
+      "triangles": 13308
+    },
+    {
+      "id": "denim",
+      "name": "Denim trucker",
+      "category": "Casual",
+      "color": "#476ca1",
+      "file": "denim.glb",
+      "triangles": 12084
+    },
+    {
+      "id": "flannel",
+      "name": "Lakeside flannel",
+      "category": "Casual",
+      "color": "#b63e40",
+      "file": "flannel.glb",
+      "triangles": 17256
+    },
+    {
+      "id": "blazer",
+      "name": "Academy blazer",
+      "category": "School",
+      "color": "#253858",
+      "file": "blazer.glb",
+      "triangles": 9840
+    },
+    {
+      "id": "sailor",
+      "name": "Sailor collar",
+      "category": "School",
+      "color": "#f1efe5",
+      "file": "sailor.glb",
+      "triangles": 10800
+    },
+    {
+      "id": "varsity",
+      "name": "Varsity jacket",
+      "category": "School",
+      "color": "#893547",
+      "file": "varsity.glb",
+      "triangles": 10944
+    },
+    {
+      "id": "track",
+      "name": "Relay tracksuit",
+      "category": "Sport",
+      "color": "#2953ad",
+      "file": "track.glb",
+      "triangles": 12972
+    },
+    {
+      "id": "puffer",
+      "name": "Alpine puffer",
+      "category": "Sport",
+      "color": "#eb6c28",
+      "file": "puffer.glb",
+      "triangles": 12672
+    },
+    {
+      "id": "rugby",
+      "name": "Rugby stripes",
+      "category": "Sport",
+      "color": "#2e7151",
+      "file": "rugby.glb",
+      "triangles": 11556
+    },
+    {
+      "id": "baker",
+      "name": "Bakery apron",
+      "category": "Work",
+      "color": "#739695",
+      "file": "baker.glb",
+      "triangles": 11256
+    },
+    {
+      "id": "mechanic",
+      "name": "Workshop coveralls",
+      "category": "Work",
+      "color": "#355e75",
+      "file": "mechanic.glb",
+      "triangles": 13068
+    },
+    {
+      "id": "rescue",
+      "name": "Rescue crew",
+      "category": "Work",
+      "color": "#e34934",
+      "file": "rescue.glb",
+      "triangles": 14268
+    }
+  ]
+}

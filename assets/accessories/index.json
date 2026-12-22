@@ -1,0 +1,165 @@
+{
+  "source": "Original Kreelux Three.js accessories, local R6 pivots, metres, +Y up, +Z forward",
+  "accessories": [
+    {
+      "id": "cap",
+      "name": "Ballpark cap",
+      "category": "Hats",
+      "pivot": "head",
+      "slot": "hat",
+      "color": "#cf3948",
+      "file": "cap.glb",
+      "triangles": 5916
+    },
+    {
+      "id": "bucket",
+      "name": "Bucket hat",
+      "category": "Hats",
+      "pivot": "head",
+      "slot": "hat",
+      "color": "#537b9d",
+      "file": "bucket.glb",
+      "triangles": 3476
+    },
+    {
+      "id": "cowboy",
+      "name": "Trail hat",
+      "category": "Hats",
+      "pivot": "head",
+      "slot": "hat",
+      "color": "#a76737",
+      "file": "cowboy.glb",
+      "triangles": 2816
+    },
+    {
+      "id": "beanie",
+      "name": "Pom beanie",
+      "category": "Hats",
+      "pivot": "head",
+      "slot": "hat",
+      "color": "#468b78",
+      "file": "beanie.glb",
+      "triangles": 9376
+    },
+    {
+      "id": "straw",
+      "name": "Sun hat",
+      "category": "Hats",
+      "pivot": "head",
+      "slot": "hat",
+      "color": "#eebf70",
+      "file": "straw.glb",
+      "triangles": 5104
+    },
+    {
+      "id": "crown",
+      "name": "Jewel crown",
+      "category": "Hats",
+      "pivot": "head",
+      "slot": "hat",
+      "color": "#f9b547",
+      "file": "crown.glb",
+      "triangles": 6176
+    },
+    {
+      "id": "round",
+      "name": "Round spectacles",
+      "category": "Glasses",
+      "pivot": "head",
+      "slot": "eyewear",
+      "color": "#71442f",
+      "file": "round.glb",
+      "triangles": 1712
+    },
+    {
+      "id": "square",
+      "name": "Book club frames",
+      "category": "Glasses",
+      "pivot": "head",
+      "slot": "eyewear",
+      "color": "#244a68",
+      "file": "square.glb",
+      "triangles": 1840
+    },
+    {
+      "id": "shades",
+      "name": "Sun shades",
+      "category": "Glasses",
+      "pivot": "head",
+      "slot": "eyewear",
+      "color": "#242539",
+      "file": "shades.glb",
+      "triangles": 2488
+    },
+    {
+      "id": "goggles",
+      "name": "Snow goggles",
+      "category": "Glasses",
+      "pivot": "head",
+      "slot": "eyewear",
+      "color": "#f77f32",
+      "file": "goggles.glb",
+      "triangles": 3120
+    },
+    {
+      "id": "school",
+      "name": "School pack",
+      "category": "Bags",
+      "pivot": "torso",
+      "slot": "bag",
+      "color": "#346dba",
+      "file": "school.glb",
+      "triangles": 2348
+    },
+    {
+      "id": "hiking",
+      "name": "Trail pack",
+      "category": "Bags",
+      "pivot": "torso",
+      "slot": "bag",
+      "color": "#49846c",
+      "file": "hiking.glb",
+      "triangles": 3348
+    },
+    {
+      "id": "satchel",
+      "name": "Crossbody satchel",
+      "category": "Bags",
+      "pivot": "torso",
+      "slot": "bag",
+      "color": "#ac5b39",
+      "file": "satchel.glb",
+      "triangles": 972
+    },
+    {
+      "id": "headphones",
+      "name": "Studio headphones",
+      "category": "Extras",
+      "pivot": "head",
+      "slot": "hat",
+      "color": "#72499d",
+      "file": "headphones.glb",
+      "triangles": 2968
+    },
+    {
+      "id": "bow",
+      "name": "Bow tie",
+      "category": "Extras",
+      "pivot": "torso",
+      "slot": "neck",
+      "color": "#bd2448",
+      "file": "bow.glb",
+      "triangles": 972
+    },
+    {
+      "id": "scarf",
+      "name": "Winter scarf",
+      "category": "Extras",
+      "pivot": "torso",
+      "slot": "neck",
+      "color": "#df4940",
+      "file": "scarf.glb",
+      "triangles": 1728
+    }
+  ]
+}

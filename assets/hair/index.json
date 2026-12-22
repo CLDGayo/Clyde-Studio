@@ -1,0 +1,455 @@
+{
+  "source": "Original Kreelux geometry. +Y up, +Z forward. Origin at the reference head pivot.",
+  "colors": {
+    "ink": "#25212c",
+    "espresso": "#422a28",
+    "chestnut": "#824736",
+    "copper": "#bb522a",
+    "honey": "#e1a550",
+    "linen": "#efdaae",
+    "silver": "#acb3c0",
+    "snow": "#f5f3eb",
+    "plum": "#71427e",
+    "rose": "#e87892",
+    "ocean": "#315c97",
+    "sage": "#3e887f"
+  },
+  "styles": [
+    {
+      "id": "crop",
+      "name": "Choppy crop",
+      "category": "Short",
+      "color": "#422a28",
+      "studioIds": [
+        "10094989162",
+        "9996714001"
+      ],
+      "file": "crop.glb",
+      "triangles": 5360
+    },
+    {
+      "id": "quiff",
+      "name": "Wavy quiff",
+      "category": "Short",
+      "color": "#e1a550",
+      "studioIds": [
+        "512836565",
+        "4940351889"
+      ],
+      "file": "quiff.glb",
+      "triangles": 4884
+    },
+    {
+      "id": "peaks",
+      "name": "Wind spikes",
+      "category": "Short",
+      "color": "#315c97",
+      "studioIds": [
+        "92964907898187",
+        "13270156881"
+      ],
+      "file": "peaks.glb",
+      "triangles": 6784
+    },
+    {
+      "id": "curtains",
+      "name": "Soft curtains",
+      "category": "Short",
+      "color": "#824736",
+      "studioIds": [
+        "495160578",
+        "5097979137"
+      ],
+      "file": "curtains.glb",
+      "triangles": 5864
+    },
+    {
+      "id": "coils",
+      "name": "Short coils",
+      "category": "Textured",
+      "color": "#422a28",
+      "studioIds": [
+        "14631075225",
+        "9996838556"
+      ],
+      "file": "coils.glb",
+      "triangles": 10424
+    },
+    {
+      "id": "cloud",
+      "name": "Round afro",
+      "category": "Textured",
+      "color": "#25212c",
+      "studioIds": [
+        "9996541863",
+        "488906801"
+      ],
+      "file": "cloud.glb",
+      "triangles": 10832
+    },
+    {
+      "id": "locs",
+      "name": "Banded locs",
+      "category": "Textured",
+      "color": "#422a28",
+      "studioIds": [
+        "14162467551",
+        "445956075"
+      ],
+      "file": "locs.glb",
+      "triangles": 11720
+    },
+    {
+      "id": "hawk",
+      "name": "Ridge hawk",
+      "category": "Short",
+      "color": "#bb522a",
+      "studioIds": [
+        "14281010851",
+        "10924260692"
+      ],
+      "file": "hawk.glb",
+      "triangles": 3524
+    },
+    {
+      "id": "bob",
+      "name": "Blunt bob",
+      "category": "Long",
+      "color": "#71427e",
+      "studioIds": [
+        "9547622257",
+        "2283903158"
+      ],
+      "file": "bob.glb",
+      "triangles": 10104
+    },
+    {
+      "id": "waves",
+      "name": "Long waves",
+      "category": "Long",
+      "color": "#bb522a",
+      "studioIds": [
+        "9641717954",
+        "14678818170"
+      ],
+      "file": "waves.glb",
+      "triangles": 9444
+    },
+    {
+      "id": "pony",
+      "name": "High pony",
+      "category": "Tied",
+      "color": "#824736",
+      "studioIds": [
+        "4894844248",
+        "8876809636"
+      ],
+      "file": "pony.glb",
+      "triangles": 5992
+    },
+    {
+      "id": "space-buns",
+      "name": "Double buns",
+      "category": "Tied",
+      "color": "#e87892",
+      "studioIds": [
+        "430086402",
+        "564057044"
+      ],
+      "file": "space-buns.glb",
+      "triangles": 6352
+    },
+    {
+      "id": "braids",
+      "name": "Twin braids",
+      "category": "Tied",
+      "color": "#e1a550",
+      "studioIds": [
+        "136897455",
+        "2056936042"
+      ],
+      "file": "braids.glb",
+      "triangles": 8184
+    },
+    {
+      "id": "puff",
+      "name": "High puff",
+      "category": "Textured",
+      "color": "#25212c",
+      "studioIds": [
+        "9996541863",
+        "531192576"
+      ],
+      "file": "puff.glb",
+      "triangles": 7840
+    },
+    {
+      "id": "sweep",
+      "name": "Silver sweep",
+      "category": "Short",
+      "color": "#acb3c0",
+      "studioIds": [
+        "4940351889",
+        "512836565"
+      ],
+      "file": "sweep.glb",
+      "triangles": 5544
+    },
+    {
+      "id": "knot",
+      "name": "Top knot",
+      "category": "Tied",
+      "color": "#422a28",
+      "studioIds": [
+        "17109425345",
+        "11679162340"
+      ],
+      "file": "knot.glb",
+      "triangles": 6328
+    }
+  ],
+  "discovery": {
+    "provider": "roblox-studio / search_asset",
+    "scope": "creator_store",
+    "priceFilter": "free",
+    "date": "2026-12-21",
+    "searches": 15,
+    "uniqueResults": 72,
+    "decision": "build",
+    "reason": "Store terms limit acquisition to Studio use. Related listings retained as discovery metadata only. Recheck availability, permissions, contents and fit in Studio.",
+    "listings": [
+      {
+        "id": "10094989162",
+        "name": "short hair",
+        "creator": "aimbot14390",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/10094989162",
+        "query": "short hair"
+      },
+      {
+        "id": "9996714001",
+        "name": "Blonde, Short and Sleek Hair",
+        "creator": "KenzoAmano99",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/9996714001",
+        "query": "short hair"
+      },
+      {
+        "id": "512836565",
+        "name": "Hair - Wavy Quiff",
+        "creator": "Nengalore",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/512836565",
+        "query": "wavy hair"
+      },
+      {
+        "id": "4940351889",
+        "name": "Black Short Parted Hair",
+        "creator": "TheRedRobinOfGotham",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/4940351889",
+        "query": "short hair"
+      },
+      {
+        "id": "92964907898187",
+        "name": "Short Spiky Hair",
+        "creator": "DisneyWiggleBoy",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/92964907898187",
+        "query": "spiky hair"
+      },
+      {
+        "id": "13270156881",
+        "name": "white spiky hair",
+        "creator": "WNTR_dagger",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/13270156881",
+        "query": "spiky hair"
+      },
+      {
+        "id": "495160578",
+        "name": "Hair - Medium Wavy",
+        "creator": "Nengalore",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/495160578",
+        "query": "wavy hair"
+      },
+      {
+        "id": "5097979137",
+        "name": "Wavy Hair ✨",
+        "creator": "xtrabloom",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/5097979137",
+        "query": "wavy hair"
+      },
+      {
+        "id": "14631075225",
+        "name": "Curly Hair(Black)",
+        "creator": "xq6_3",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/14631075225",
+        "query": "curly hair"
+      },
+      {
+        "id": "9996838556",
+        "name": "Brown Curly Hair",
+        "creator": "KenzoAmano99",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/9996838556",
+        "query": "curly hair"
+      },
+      {
+        "id": "9996541863",
+        "name": "Black Curly Afro Hair",
+        "creator": "KenzoAmano99",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/9996541863",
+        "query": "curly hair"
+      },
+      {
+        "id": "488906801",
+        "name": "Hair - Short Afro",
+        "creator": "Nengalore",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/488906801",
+        "query": "afro hair"
+      },
+      {
+        "id": "14162467551",
+        "name": "dreadlocks / hair",
+        "creator": "JeffersDenya",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/14162467551",
+        "query": "dreadlocks hair"
+      },
+      {
+        "id": "445956075",
+        "name": "Dreads",
+        "creator": "Lirn",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/445956075",
+        "query": "dreadlocks hair"
+      },
+      {
+        "id": "14281010851",
+        "name": "Mohawk",
+        "creator": "6XBITTM",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/14281010851",
+        "query": "mohawk"
+      },
+      {
+        "id": "10924260692",
+        "name": "Red Mohawk Hairstyle",
+        "creator": "reploaded",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/10924260692",
+        "query": "mohawk"
+      },
+      {
+        "id": "9547622257",
+        "name": "Short Hair (Bob)",
+        "creator": "Ddeonuuuuu",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/9547622257",
+        "query": "bob hair"
+      },
+      {
+        "id": "2283903158",
+        "name": "Short girls hair",
+        "creator": "YellowCoolPokemonMan",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/2283903158",
+        "query": "short hair"
+      },
+      {
+        "id": "9641717954",
+        "name": "elegant wavy black hair",
+        "creator": "Itzsakura4uwu",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/9641717954",
+        "query": "wavy hair"
+      },
+      {
+        "id": "14678818170",
+        "name": "Brown wavy hair",
+        "creator": "ChrisEvanAfton1",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/14678818170",
+        "query": "wavy hair"
+      },
+      {
+        "id": "4894844248",
+        "name": "Brown hair with ponytail in the back",
+        "creator": "Sisilovesfries",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/4894844248",
+        "query": "ponytail hair"
+      },
+      {
+        "id": "8876809636",
+        "name": "PONYTAIL - HAIR",
+        "creator": "mordykil",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/8876809636",
+        "query": "ponytail hair"
+      },
+      {
+        "id": "430086402",
+        "name": "Double-Bun Hair",
+        "creator": "ArchipeIago",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/430086402",
+        "query": "bun hair"
+      },
+      {
+        "id": "564057044",
+        "name": "Two Ponytail Hair",
+        "creator": "katholoqy",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/564057044",
+        "query": "ponytail hair"
+      },
+      {
+        "id": "136897455",
+        "name": "Long Braids",
+        "creator": "BlackCrisisDrone",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/136897455",
+        "query": "long braids"
+      },
+      {
+        "id": "2056936042",
+        "name": "Long Braids",
+        "creator": "RobbieTheHatHelper",
+        "type": "Model",
+        "url": "https://create.roblox.com/store/asset/2056936042",
+        "query": "long braids"
+      },
+      {
+        "id": "531192576",
+        "name": "Hair - Bun",
+        "creator": "Nengalore",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/531192576",
+        "query": "bun hair"
+      },
+      {
+        "id": "17109425345",
+        "name": "Hair bun",
+        "creator": "Luckiest_trader",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/17109425345",
+        "query": "bun hair"
+      },
+      {
+        "id": "11679162340",
+        "name": "Cute Bun Hair",
+        "creator": "Boysguysdiguise",
+        "type": "MeshPart",
+        "url": "https://create.roblox.com/store/asset/11679162340",
+        "query": "bun hair"
+      }
+    ]
+  }
+}

@@ -9,6 +9,8 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from test_finish_gate import write_case
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "production_review.py"
 
@@ -232,6 +234,22 @@ class ReviewStorage(unittest.TestCase):
         self.library.unlink()
         self.run_cli(take, "--preserve")
         self.assertTrue((self.library / project.name / "04_blender/qa/take-02/production_review.json").is_file())
+
+    def test_three_cut_uses_its_finish_review(self):
+        take = self.home / "Lava/04_three/qa/step11"
+        _, save = write_case(take)
+        save(shots={})
+        notes = dict(execution="Setup", audit="Checked", outcome="no_change", reason="Sound", lessons=["Sparks loop."])
+        self.assertIn("S01", self.run_cli(take, "--record", notes=notes, success=False).stderr)
+        self.assertFalse((take / "production_review.json").exists())
+        save()
+        self.run_cli(take, "--record", notes=notes)
+        stored = self.library / "Lava/04_three/qa/step11"
+        self.assertEqual({p.name for p in stored.iterdir()}, {"production_review.json", "finish_review.json"})
+        graph = json.loads((self.library / "graphify-out/graph.json").read_bytes())
+        self.assertEqual([n["project"] for n in graph["nodes"] if n.get("kind") == "review"], ["Lava"])
+        save(shots=dict(S01="Changed later.", S02="Changed later."))
+        self.assertIn("stale", self.run_cli(take, success=False).stderr)
 
     def test_historical(self):
         for name, step in (("Older Project", 10), ("Another Project", 12)):

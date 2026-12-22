@@ -10,10 +10,12 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from finish_gate import check as check_finish
 from review_metrics import LEGACY_STEPS, WORKFLOW_STEPS, validate_mistakes, validate_performance
 
 
 RECORD = "production_review.json"
+FINISH = "finish_review.json"  # a Three.js cut: finish_gate.py judges it instead of the strict report pair
 LIBRARY = Path.home() / "Documents" / "ChatGPT" / "Kreelux Records"
 GRAPH_PENDING = LIBRARY / "graphify-out" / ".reviews_pending"
 
@@ -42,6 +44,8 @@ def _validate_notes(notes):
 
 def _read_reports(take, certified=None):
     """Check the report pair here. Blender separately verifies the live sources and all evidence."""
+    if certified is None and (take / FINISH).is_file():
+        return {"finish": hashlib.sha256((take / FINISH).read_bytes()).hexdigest()}, None
     hashes = {}
     revision = None
     evidence = {}
@@ -73,7 +77,7 @@ def _read_reports(take, certified=None):
     return hashes, revision
 
 
-def record_review(take, notes, manifest_path):
+def record_review(take, notes, manifest_path=None):
     """Bind newly authored findings once. A prior review cannot be re-stamped."""
     if not isinstance(notes, dict):
         raise ValueError("Step 12 needs a review object.")
@@ -81,7 +85,22 @@ def record_review(take, notes, manifest_path):
     _validate_notes(notes)
     if "reports" in notes:
         raise ValueError("Step 12 needs fresh notes for this take. Do not resubmit a bound record.")
-    reports, (inputs, start, end) = _read_reports(take)
+    reports, revision = _read_reports(take)
+    if revision is None:
+        check_finish(take / FINISH)
+    else:
+        _match_manifest(manifest_path, *revision)
+    record = {**notes, "reports": reports}
+    path = take / RECORD
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(record, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+    return path
+
+
+def _match_manifest(manifest_path, inputs, start, end):
+    if manifest_path is None:
+        raise ValueError("Step 12 needs --manifest for a take with strict reports.")
     manifest_bytes = manifest_path.read_bytes()
     if hashlib.sha256(manifest_bytes).hexdigest() != inputs["manifest"]:
         raise ValueError("Step 12 requires the exact shot manifest reviewed in Step 11.")
@@ -91,12 +110,6 @@ def record_review(take, notes, manifest_path):
     if (not isinstance(manifest, dict) or any(type(manifest.get(key)) is not int for key in bounds)
             or tuple(manifest[key] for key in bounds) != (start, end, start, end)):
         raise ValueError("Step 12 requires the full cut in both reports and the shot manifest.")
-    record = {**notes, "reports": reports}
-    path = take / RECORD
-    with path.open("x", encoding="utf-8") as stream:
-        json.dump(record, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
-    return path
 
 
 def verify_review(take, *, certified=None):
@@ -149,8 +162,8 @@ def preserve_review(path: Path) -> Path:
     record = path / RECORD if path.is_dir() else path
     qa = next((p for p in record.parents if p.name == "qa"), None)
     if qa is None or not (record.name == RECORD or record.suffix == ".md"):
-        raise ValueError("Provide a take directory or a historical Markdown note under project/qa or project/04_blender/qa.")
-    project = qa.parent.parent if qa.parent.name == "04_blender" else qa.parent
+        raise ValueError("Provide a take directory or a historical Markdown note under project/qa, project/04_three/qa or project/04_blender/qa.")
+    project = qa.parent.parent if qa.parent.name in ("04_three", "04_blender") else qa.parent
     root = project.resolve()
     library = LIBRARY.resolve()
     if root == library or root in library.parents or library in root.parents:
@@ -158,8 +171,9 @@ def preserve_review(path: Path) -> Path:
     fixed = [record]
     if record.name == RECORD:
         verify_review(record.parent)
-        fixed.extend(record.parent / name for name in
-                     ("review_evidence.json", "prepreview_diagnostic.json", "review_diagnostic.json"))
+        fixed.extend(record.parent / name for name in (
+            (FINISH,) if (record.parent / FINISH).is_file() else
+            ("review_evidence.json", "prepreview_diagnostic.json", "review_diagnostic.json")))
     files = list(fixed)
     for pattern in ("production-review.md", "review_log.md", "review-notes.md", "judge-findings.md",
                     "step9/review.json", "step11/review.json", "final*-measure.json"):
@@ -215,10 +229,10 @@ def main():
     modes.add_argument("--record", action="store_true", help="Create and preserve production_review.json from stdin")
     modes.add_argument("--preserve", action="store_true", help="Save or refresh the independent copy")
     parser.add_argument("--post-export", action="store_true", help="With --preserve, read Step 13 incidents from stdin")
-    parser.add_argument("--manifest", type=Path, help="Full-cut shot manifest required for --record")
+    parser.add_argument("--manifest", type=Path, help="Full-cut shot manifest, for --record on a take with strict reports")
     args = parser.parse_args()
-    if args.record != (args.manifest is not None):
-        parser.error("Use --record and --manifest together.")
+    if args.manifest is not None and not args.record:
+        parser.error("Use --manifest with --record.")
     if args.post_export and not args.preserve:
         parser.error("Use --post-export with --preserve.")
     recorded = False
