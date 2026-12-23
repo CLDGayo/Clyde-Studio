@@ -360,7 +360,16 @@ def check_stock_rig(path):
     assert type(rig.pose.bones["Settings"]["Subdivs. Render"]) is float
 
 
+def check_forecast():
+    """Real timings: a slow bedroom opens a film that fits in 2 hours."""
+    slow, rest = 456, 5164 - 456
+    assert shots.project_cut(510, slow, rest) < shots.CAP_SECONDS < 510 / 200 * 4224  # the old forecast stopped it
+    assert shots.project_cut(slow * 1.5, slow, rest) > shots.CAP_SECONDS  # everything really slower: still stops
+    assert shots.project_cut(300, slow, rest) == 300 + rest  # one quick shot never shortens the forecast
+
+
 def main():
+    check_forecast()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     light = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "SUN"))

@@ -571,11 +571,53 @@ def encode(ffmpeg, folder, output, start, count, fps, audio):
     return result
 
 
+def shot_rates(shots, output, samples, fps, ledger):
+    """Seconds per frame in every shot, from up to six timed frames each. One slow shot says nothing about the others:
+    a dark bedroom that opened a film took twice as long per frame as the rest and stopped an export that fitted."""
+    rates = {}
+    for shot in shots:
+        writes, times = [], []
+
+        def written(_scene):
+            writes.append(time.perf_counter())
+
+        for share in (0.2, 0.7):
+            first = shot['start'] + int((shot['end'] - shot['start']) * share)
+            folder = output / 'speed' / f'{shot["id"]}_{first}'
+            folder.mkdir(parents=True, exist_ok=True)
+            writes.clear()
+            bpy.app.handlers.render_write.append(written)
+            began = time.perf_counter()
+            try:
+                render_span(shot, first, min(first + 3, shot['end']), folder, samples, fps, ledger)
+            finally:
+                bpy.app.handlers.render_write.remove(written)
+            # The first frame also loads the shot. It counts only when the shot has no other.
+            times += [b - a for a, b in zip(writes, writes[1:])] or [writes[0] - began]
+            if first == shot['end']:
+                break
+        rates[shot['id']] = sum(times) / len(times)
+        print(f'Speed {shot["id"]}: {rates[shot["id"]]:.2f} s a frame', flush=True)
+    return rates
+
+
+def project_cut(elapsed, done, rest):
+    """Time spent plus the expected seconds of the rest, stretched when the finished shots ran slower than expected."""
+    return elapsed + rest * max(1.0, elapsed / done if done else 1.0)
+
+
 def render_cut(shots, report, output, samples, fps, ledger):
     folder = output / 'frames'
     folder.mkdir()
     frame_count = report['frame_count']
+    rates = report.get('shot_rates') or {}
     benchmark_rate = report['benchmark']['projected_seconds'] / frame_count
+    cost = {shot['id']: rates.get(shot['id'], benchmark_rate) * (shot['end'] - shot['start'] + 1) for shot in shots}
+    done, total = 0.0, sum(cost.values())
+    if total > CAP_SECONDS:
+        report['status'] = 'blocked_render_budget'
+        raise RuntimeError(f'Every shot at its own measured speed needs {total:.0f}s, over the 2-hour budget. '
+                           'Ask the user before the full export.')
     start = time.perf_counter()
     complete = copied = 0
     for shot in shots:
@@ -583,7 +625,8 @@ def render_cut(shots, report, output, samples, fps, ledger):
                               still=shot.get('still', ()))
         complete += shot['end'] - shot['start'] + 1
         elapsed = time.perf_counter() - start
-        projected = elapsed + (frame_count - complete) * max(benchmark_rate, elapsed / complete)
+        done += cost[shot['id']]
+        projected = project_cut(elapsed, done, total - done)
         report['export_progress'] = dict(completed_frames=complete, elapsed_seconds=elapsed,
                                          updated_projection_seconds=projected, last_shot=shot['id'],
                                          copied_still_frames=copied)
@@ -671,6 +714,9 @@ def run(plan_path, output, mode, audio, *, camera_trial=None, trial_frame=None):
             ''.join(str(json.loads(path.read_text(encoding='utf-8'))) for path in (ledger_path, manifest_path) if path))
         if window is not None:
             benchmark(window, frame_count, report, output, samples, fps, ledger)
+            write_report(destination, report)
+        if mode == 'export':
+            report['shot_rates'] = shot_rates(plan['shots'], output, samples, fps, ledger)
             write_report(destination, report)
         if movie:
             folder = render_cut(plan['shots'], report, output, samples, fps, ledger)
