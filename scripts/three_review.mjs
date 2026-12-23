@@ -55,6 +55,51 @@ if (!still) {
          'Clip duration mismatch. Include time zero and the last held frame');
     for (const {target} of clip.channels)
         if (['translation','rotation'].includes(target.path)) animated.add(target.node);
+    refuseImportFaults(clip);
+}
+// Blender stops on these three only after the long capture, so name them before it starts.
+function refuseImportFaults(clip) {
+    const {accessors,bufferViews,nodes,meshes=[]} = manifest;
+    const bin = 28 + glb.readUInt32LE(12);
+    const floats = index=>{
+        const a = accessors[index], view = bufferViews[a.bufferView];
+        const size = {SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type];
+        // ponytail: tightly packed 32-bit floats only, which is what GLTFExporter writes. Others are left to Blender.
+        if (!view || a.sparse || a.componentType!==5126 || (view.byteStride ?? 4*size)!==4*size) return null;
+        const at = bin + (view.byteOffset||0) + (a.byteOffset||0);
+        return {size,count:a.count,data:new Float32Array(glb.buffer.slice(glb.byteOffset+at,glb.byteOffset+at+4*size*a.count))};
+    };
+    const called = index=>nodes[index].name || 'node '+index;
+    const listed = names=>[...new Set(names)].slice(0,8).join(', ');
+    const finite = index=>index==null || (floats(index)?.data.every(Number.isFinite) ?? true);
+    const broken = nodes.filter(n=>n.mesh!=null && !meshes[n.mesh].primitives.every(p=>
+        finite(p.attributes.POSITION) && finite(p.attributes.NORMAL)));
+    need(!broken.length,'Not a number in the points or normals of '+listed(broken.map(n=>n.name)));
+    const turned = [], hidden = new Map();
+    for (const {sampler,target} of clip.channels) {
+        const {input,output,interpolation} = clip.samplers[sampler];
+        const keys = interpolation!=='CUBICSPLINE' && floats(output), times = keys && floats(input);
+        if (!keys || !times) continue;
+        if (target.path==='rotation') for (let i=0;i<keys.data.length;i+=4)
+            if (!(Math.abs(Math.hypot(...keys.data.subarray(i,i+4))-1)<1e-4)) { turned.push(called(target.node)); break; }
+        if (target.path==='scale') {
+            // Frames where this part itself is scaled away. A held key lasts until the next one.
+            const off = new Uint8Array(end-start+1);
+            for (let k=0;k<keys.count;k++) if (keys.data.subarray(3*k,3*k+3).every(v=>Math.abs(v)<1e-6))
+                off.fill(1,Math.round(times.data[k]*fps),k+1<keys.count ? Math.round(times.data[k+1]*fps) : off.length);
+            if (off.includes(1)) hidden.set(target.node,off);
+        }
+    }
+    need(!turned.length,'Turns that are not unit length on '+listed(turned)+'. Normalize the axis or quaternion');
+    const parent = new Map(nodes.flatMap((n,i)=>(n.children||[]).map(child=>[child,i])));
+    const controls = new Set(take.controls || []), unlisted = [];
+    for (const [index,off] of hidden) {
+        const above = [];
+        for (let up=parent.get(index); up!=null; up=parent.get(up)) if (hidden.has(up)) above.push(hidden.get(up));
+        const own = off.map((v,f)=>+(v && !above.some(o=>o[f])));
+        if (own.includes(1) && own.includes(0) && !controls.has(nodes[index].name)) unlisted.push(called(index));
+    }
+    need(!unlisted.length,unlisted.length+' parts switch on or off while their parent shows. List them in controls: '+listed(unlisted));
 }
 const {shadowKeys=[],shadowSpan=24} = take;
 need(Array.isArray(shadowKeys) && shadowKeys.every(word) && new Set(shadowKeys).size===shadowKeys.length &&

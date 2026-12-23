@@ -18,9 +18,9 @@ const take = {
     marks:[{frame:4,label:'</script><script>throw 1</script>'}]
 };
 
-function fixture(animated=true) {
+function fixture(animated=true, fault) {
     // One fixed triangle and two cameras mounted on the same animated parent.
-    const binary = Buffer.from(new Float32Array([
+    let binary = Buffer.from(new Float32Array([
         0, 7/24, -.75,0,0, .75,0,0, -.36,-.7,-3, .36,-.7,-3, 0,.7,-3
     ]).buffer);
     const data = {
@@ -50,6 +50,21 @@ function fixture(animated=true) {
             data.nodes.push({name,extensions:{KHR_lights_punctual:{light}}});
         }
     }
+    if (fault) {
+        // Each of these once stopped the Blender import only after a full capture.
+        const extra = {normal:[NaN,0,1, 0,0,1, 0,0,1], turn:[0,0,.9,0, 0,0,.9,0], lamp:[1,1,1, 0,0,0]}[fault];
+        data.bufferViews.push({buffer:0,byteOffset:binary.length,byteLength:4*extra.length});
+        data.accessors.push({bufferView:3,componentType:5126,count:fault==='normal'?3:2,type:fault==='turn'?'VEC4':'VEC3'});
+        if (fault==='normal') data.meshes[0].primitives[0].attributes.NORMAL=3;
+        else {
+            const node = fault==='turn' ? 0 : data.nodes.push({name:'Lamp'})-1;
+            if (fault==='lamp') data.nodes[0].children.push(node);
+            data.animations[0].channels.push({sampler:1,target:{node,path:fault==='turn'?'rotation':'scale'}});
+            data.animations[0].samplers.push({input:0,output:3,interpolation:'STEP'});
+        }
+        binary = Buffer.concat([binary,Buffer.from(new Float32Array(extra).buffer)]);
+        data.buffers[0].byteLength = binary.length;
+    }
     const json = JSON.stringify(data);
     const header = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4));
     const ints = (...v)=>Buffer.from(new Uint32Array(v).buffer);
@@ -75,6 +90,13 @@ try {
         [{end:9,shots:[a,{...b,end:9}]}, /duration/i],
         [{marks:[{frame:9,label:'Past end'}]}, /mark/i]
     ]) assert.match(run(edit).stderr,error);
+    for (const [fault,error] of [['normal',/Not a number/],['turn',/unit length on Rig/],['lamp',/controls: Lamp/]]) {
+        writeFileSync(join(root,'fault.glb'),fixture(true,fault));
+        assert.match(run({glb:'fault.glb'}).stderr,error);
+    }
+    const known = run({glb:'fault.glb',controls:['Rig','Lamp']});
+    assert.equal(known.status,0,known.stderr);
+    rmSync(join(root,'review.html'));
     writeFileSync(join(root,'static.glb'),fixture(false));
     const design = {glb:'static.glb',width:640,height:360,marks:[{frame:6,label:'Detail'}]};
     assert.match(run(design).stderr,/clip/);
@@ -129,7 +151,7 @@ try {
     assert.notEqual(run({}).status,0);
     if(!keep) rmSync(join(root,'review.html'));
     assert.notEqual(run({},'--frames','frames').status,0);
-    console.log('PASS: static and animated design views, clip, routes, unsafe text, frame range, capture, dimensions, overwrite guards');
+    console.log('PASS: import faults named before capture, static and animated design views, clip, routes, unsafe text, frame range, capture, dimensions, overwrite guards');
 } finally {
     if(!keep) rmSync(root,{force:true,recursive:true});
 }

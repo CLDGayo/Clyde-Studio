@@ -174,7 +174,9 @@ A matching import proves the motion was carried over, not that it looks good. Ke
 - Use dithered transparency for glass, ground and back layers. Blended layers flicker as the camera moves.
 - Make printed faces matt. Let floating signs and prices cast no shadow. Flip normals on two-sided leaves.
 - Turn reflections off (`specular_factor = 0`) on helper lights near a window or mirror. The glass shows them as pale discs from metres away.
-- List every lamp switch in the take's `controls` and normalize every exported quaternion, or `verify` stops.
+- List every lamp switch in the take's `controls` and normalize every exported quaternion. `three_review.mjs` refuses a GLB with an unlisted switch, a turn that is not unit length or a point that is not a number, before the long capture. Run the import once on a scratch copy as well.
+- Set the sun's `angle` to 0. The renderer turns shadow jitter off, so an angle softens nothing, and EEVEE can lose part of a shadow (My Family Has Never Played, 2026-12-24). A shadow that blinks the same way in every render is this fault, and a redraw does not cure it.
+- Set specular to 0 on every drawn face, or an eye turns grey in strong light. Let a flame or bulb mesh round its own lamp cast no shadow.
 - Keep floors, each outer wall and hidden backings as separate meshes. One open shell can make the camera check read a hall as solid.
 
 Stage refuses a GLB mesh that has points but no triangle: Blender 5.2 crashes on it. Leave the named scrap out of the Three.js export.
