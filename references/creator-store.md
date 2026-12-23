@@ -5,7 +5,7 @@ The coordinator searches once per distinct missing asset family. Use the result 
 ## Decide what to search
 
 1. Check explicit user sources, approved project and vault assets, mapped locations, cast, faces, rigs and the R6 motion library first. Reuse a verified fit. Retain Clyde, existing cast identities, approved outfits, face selectors and geographic continuity.
-2. During the single planning session after Step 3, group remaining needs by asset type, purpose and important constraints. Include missing characters or rig parts, wardrobe, hair, accessories, buildings, terrain features, vegetation, vehicles, props, signs, surface textures, effects, motion packs and sound assets. Search for a family such as a pine tree once across a forest. Do not query individual vertices, procedural variations, animation keys or copies.
+2. During the single planning session after Step 3, group remaining needs by asset type, purpose and important constraints. Include missing characters or rig parts, wardrobe, hair, accessories, buildings, terrain features, vegetation, vehicles, props, signs, surface textures, effects, motion packs and sound effects. Music comes only from [scene music](scene-music.md). Search for a family such as a pine tree once across a forest. Do not query individual vertices, procedural variations, animation keys or copies.
 3. Check the recorded decision before building in Steps 5–8. Apply the same rule to direct requests, jumps, resumes, additions and replacements, including Step 10. Search only new needs, changed constraints or stale results. Keep approved work, signatures and the repair count intact. A search-only request ends with results.
 
 ## Run the search

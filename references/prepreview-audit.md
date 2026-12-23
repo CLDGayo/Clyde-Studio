@@ -30,7 +30,7 @@ blender -b --factory-startup --python-exit-code 1 \
 
 This calls `render_rough_cut`, checks the approved timeline, camera, layer and culling routes, and writes `rough_frames/` at 25% resolution. It burns aligned captions and then adds the approved narration to `rough-cut.mp4`. Add `--sfx /path/to/sfx.json` for planned captioned sounds. Check the movie opens and plays through the ending with synced audio. Use a technical retry only for an unusable file or missing coverage. The Blender preview modes omit ray tracing, so water reflections and submerged details can differ from production.
 
-Lead with the playable movie link. Label it **rough cut for review** in chat, summarize known issues and ask what to change in the story, pacing, acting and camera work, with timestamps if helpful. Do not cover the picture with debug overlays or hold the movie for a clean audit. Save the movie path, scene revision and actual human response in `qa/review_log.md`. Await that response before any repairs. Silence, automated reviews and previous sample approvals do not count. On resume, reuse the existing first movie and feedback for the same cut.
+Lead with the playable movie link. Label it **rough cut for review** in chat, summarize known issues and ask what to change in the story, pacing, acting, camera work and music, with timestamps if helpful. Do not cover the picture with debug overlays or hold the movie for a clean audit. Save the movie path, scene revision and actual human response in `qa/review_log.md`. Await that response before any repairs. Silence, automated reviews and previous sample approvals do not count. On resume, reuse the existing first movie and feedback for the same cut.
 
 ## Audit commands
 
@@ -254,13 +254,14 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 for fixture in tests/test_*.py; do
   case "$fixture" in
     tests/test_production_blueprints.py|tests/test_captions.py|\
-    tests/test_measure_short.py|tests/test_master_audio.py) continue ;;
+    tests/test_measure_short.py|tests/test_master_audio.py|tests/test_scene_music.py) continue ;;
   esac
   "$BLENDER" -t 2 -b --factory-startup --python-exit-code 1 --python "$fixture" || exit 1
 done
 uv run --with pillow python tests/test_captions.py
 uv run --with numpy --with opencv-python-headless python tests/test_measure_short.py
 uv run --with numpy python tests/test_master_audio.py
+uv run --with numpy python tests/test_scene_music.py
 python3 tests/test_production_blueprints.py
 ```
 

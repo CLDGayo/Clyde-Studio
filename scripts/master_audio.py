@@ -5,9 +5,14 @@
 """Mix narration over a bed and an SFX stem, then master it to the reference loudness.
 
     uv run "$HOME/.codex/skills/kreelux/scripts/master_audio.py" --voice 03_audio/take.wav \
-      [--bed 03_audio/bed.wav] [--sfx 03_audio/sfx.wav] [--words 03_audio/take-words.json] \
+      [--music 03_audio/music.json | --bed 03_audio/bed.wav] [--sfx 03_audio/sfx.wav] \
+      [--words 03_audio/take-words.json] \
       --output 05_output/master.wav [--bed-under 8] [--bed-dip 95-106:6 ...] \
       [--target-lufs -10.5] [--true-peak -1.0]
+
+New episodes use --music, the scene-by-scene plan in references/scene-music.md. Its cues
+are already levelled and run to the film's end, so --bed-under and --bed-dip do not apply.
+--bed is for an approved existing mix or a recreation.
 
 The bed gain is set so the bed sits --bed-under dB (RMS) under the voice inside the
 speech windows (the words' spans, or gated voice RMS without --words). Each
@@ -101,9 +106,9 @@ def mix(voice, bed=None, sfx=None, *, words=None, bed_under=8.0, dips=()):
         bed = bed[:n]
         mask = speech_mask(voice, words)
         voice_db, bed_db = db(voice[mask]), db(bed[mask])
-        if bed_db < -100:
+        if bed_under is not None and bed_db < -100:
             raise ValueError("The bed is silent under the speech; check --bed.")
-        gain = voice_db - bed_under - bed_db
+        gain = 0.0 if bed_under is None else voice_db - bed_under - bed_db
         out += bed * (10 ** ((gain + dip_envelope(n, dips)) / 20))[:, None]
         info.update(speech_seconds=round(mask.sum() / SR, 3), voice_db=round(voice_db, 2),
                     bed_db_in=round(bed_db, 2), bed_gain_db=round(gain, 2), bed_under_db=bed_under,
@@ -137,7 +142,7 @@ def limit_to(src, gain_db, true_peak, dst, *, headroom=AAC_MARGIN_DB):
     return ebur128(dst)
 
 
-def master(voice, output, *, bed=None, sfx=None, words=None, bed_under=8.0, dips=(), target_lufs=-10.5,
+def master(voice, output, *, bed=None, music=None, sfx=None, words=None, bed_under=8.0, dips=(), target_lufs=-10.5,
            true_peak=-1.0):
     output = Path(output)
     report_path = Path(f"{output}.master.json")
@@ -145,8 +150,16 @@ def master(voice, output, *, bed=None, sfx=None, words=None, bed_under=8.0, dips
         if p.exists():
             raise FileExistsError(f"{p} already exists. Choose a fresh output path.")
     rows = json.loads(Path(words).read_text()) if words else None
-    mixed, info = mix(load(voice), load(bed) if bed else None, load(sfx) if sfx else None, words=rows,
-                      bed_under=bed_under, dips=[parse_dip(d) if isinstance(d, str) else d for d in dips])
+    voice_pcm, sfx_pcm, bed_pcm, cues = load(voice), load(sfx) if sfx else None, load(bed) if bed else None, None
+    if music:
+        from scene_music import build  # it imports this module
+        bed_pcm, cues = build(music, voice_pcm, rows, max(len(voice_pcm), len(sfx_pcm) if sfx else 0))
+        voice_pcm = np.pad(voice_pcm, ((0, len(bed_pcm) - len(voice_pcm)), (0, 0)))  # music runs to the film's end
+        bed_under, dips = None, ()
+    mixed, info = mix(voice_pcm, bed_pcm, sfx_pcm, words=rows, bed_under=bed_under,
+                      dips=[parse_dip(d) if isinstance(d, str) else d for d in dips])
+    if music:
+        info["music"] = cues
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "mix.wav"
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
@@ -195,7 +208,7 @@ def master(voice, output, *, bed=None, sfx=None, words=None, bed_under=8.0, dips
           and result["true_peak_dbtp"] <= peak_limit and aac["true_peak_dbtp"] <= peak_limit)
     report = {"tool": "kreelux.master_audio", "version": 1, "output": str(output),
               "inputs": {"voice": str(voice), "bed": str(bed) if bed else None, "sfx": str(sfx) if sfx else None,
-                         "words": str(words) if words else None},
+                         "music": str(music) if music else None, "words": str(words) if words else None},
               "mix": info, "target": {"lufs_i": target_lufs, "true_peak_dbtp": true_peak},
               "pre_master": pre, "passes": passes, "result": result, "aac_192k": aac,
               "status": "pass" if ok else "fail"}
@@ -206,7 +219,8 @@ def master(voice, output, *, bed=None, sfx=None, words=None, bed_under=8.0, dips
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--voice", type=Path, required=True)
-    parser.add_argument("--bed", type=Path)
+    parser.add_argument("--music", type=Path, help="scene music plan; replaces --bed")
+    parser.add_argument("--bed", type=Path, help="an approved existing mix or a recreation only")
     parser.add_argument("--sfx", type=Path)
     parser.add_argument("--words", type=Path, help="aligner JSON rows with start and end (speech windows)")
     parser.add_argument("--output", type=Path, required=True)
@@ -217,12 +231,20 @@ def main():
     args = parser.parse_args()
     if args.bed_dip and not args.bed:
         parser.error("--bed-dip needs --bed.")
+    if args.music and (args.bed or not args.words):
+        parser.error("--music replaces --bed and needs --words.")
+    if args.bed:
+        print("Note: --bed is for an approved existing mix or a recreation. New episodes use --music "
+              "(references/scene-music.md).", file=sys.stderr)
     try:
         dips = [parse_dip(d) for d in args.bed_dip]
     except ValueError as exc:
         parser.error(str(exc))
-    report = master(args.voice, args.output, bed=args.bed, sfx=args.sfx, words=args.words,
-                    bed_under=args.bed_under, dips=dips, target_lufs=args.target_lufs, true_peak=args.true_peak)
+    try:
+        report = master(args.voice, args.output, bed=args.bed, music=args.music, sfx=args.sfx, words=args.words,
+                        bed_under=args.bed_under, dips=dips, target_lufs=args.target_lufs, true_peak=args.true_peak)
+    except ValueError as exc:  # a refused plan or bed: the reason, not a traceback
+        parser.error(str(exc))
     print(json.dumps(report, indent=1))
     sys.exit(0 if report["status"] == "pass" else 1)
 

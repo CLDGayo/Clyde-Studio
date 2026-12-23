@@ -1,0 +1,144 @@
+# Scene music
+
+Every new Short gets songs chosen for its story, and the music changes when the story turns. Approved episodes and 1:1 recreations keep their sound. Never synthesise, generate or loop music.
+
+**Choosing is your judgement. Measuring only places what you chose.** A matching beat, mood tag or popularity rank is never the reason for a song (user, 2026-12-23).
+
+## Decide what the music should say
+
+Do this after Step 3, before opening the library.
+
+1. Read `~/Documents/ChatGPT/Kreelux Records/music-taste.md` if it exists. The user's own words outrank your taste.
+2. **Read the story.** Write one sentence on what it is about under the plot and whose side the music is on. Divide it where the story turns, even inside one long scene, but not at every cut or joke. If a song plays through a turn, say in `music_says` how it changes there, and make it change with another passage or a `shape`.
+3. **Say what the music adds.** For each part name whose feeling it carries, usually Clyde's even when he is wrong, and what it tells us that the picture and his words don't. "Danger, so scary music" only repeats the picture. Never announce a twist, laugh at Clyde or ask for tears before the scene has earned them. If there is nothing to add, use no music.
+4. **Describe the place.** Name the instruments that belong in this world and the ones that don't. The songs should belong to one film, but need not share an artist or style.
+5. **Choose the silences.** Keep the script's own silences from their first moment. Clear the music for a sound viewers must learn or the line that matters most, name what we hear instead, and bring the music back once that lands. Use few.
+6. **Bring a song back** only when an event has changed what it means, and start it on that event. If the link feels forced, use another song. Two to four songs suit most 2:20 stories.
+
+## Choose the songs
+
+In the user's signed-in Chrome open YouTube Studio > Audio library > Music. Set "No attribution required" and "Instrumentals only", and sort by Popular because the user asked for popular songs. Search past the first page when a less-known song says more, and tell the user. Choose only songs you found there with those terms. Say "popular in YouTube's library". It has no trending list.
+
+For each song compare three different ideas, such as pride, longing and everyday calm, not three similar tunes. Then test your favourite:
+
+- **Strip test.** Remove the beat, mood tag, genre, title, popularity and length from your reason. If nothing is left, you have not chosen yet.
+- **Swap test.** If the reason would suit another story, choose again. Question the stock answer, such as whistling for fun or trailer drums for danger.
+- **Rival test.** Turn down at least two songs, one of which fits technically. Keep the best of them as the runner-up, and write in plan 07 why it could work and what you expect of it. If none is right, search again.
+
+**Good:** "A plain, stubborn tune plays while everyone laughs at his missing shadow, because Clyde insists he is fine. It stops when he waves and nothing waves back. It returns on the last walk home, when he really is fine. I turned down a brighter song with a perfect stop for the wave, because it made his problem a joke. That this tune feels stubborn is a guess."
+
+**Bad:** "A dark, slow song tagged Dramatic. It suits the empty school and builds for the rescue." This fits any rescue and says nothing about a boy who misses his shadow.
+
+## Say what you know
+
+You cannot hear. Start each song's `basis` with what backs the feeling, not the genre: `heard by the user` and their words, `published` and a link about this recording, `measured`, or `guess`. A title, artist or memory is a guess. Loudness, density and brightness cannot show hope, loneliness or warmth.
+
+Write in `expect` what the song's shape should do, for example "starts bare and fills out in the second half". Check it after the download. If it is wrong, use the runner-up.
+
+## Write the plan and ask once
+
+Save `03_audio/music.json`. Copy this format, not its story shape:
+
+```json
+{
+  "point_of_view": "<what the story is about, and whose side the music takes>",
+  "least_sure": "<one moment, and what may be wrong with it>",
+  "end": 140.0,
+  "songs": {
+    "home": {
+      "title": "Example Song A", "artist": "Example Artist A",
+      "file": "music/Example Artist A - Example Song A.mp3",
+      "licence": "YouTube Audio Library License - Attribution not required",
+      "why": "Small and a little stubborn, like a boy insisting he is fine.",
+      "basis": "guess: <what the feeling rests on>",
+      "expect": "<what its shape must do in these scenes>",
+      "turned_down": [
+        {"title": "Example Song B", "why": "Fits every cut, but treats the shadow as a joke."},
+        {"title": "Example Song C", "why": "Sad from its first bar, so it gives away that he is lonely."}
+      ]
+    },
+    "search": {
+      "title": "Example Song D", "artist": "Example Artist D",
+      "file": "music/Example Artist D - Example Song D.mp3",
+      "licence": "YouTube Audio Library License - Attribution not required",
+      "why": "He is looking, not running, and will not say why. It leaves room for him to admit it.",
+      "basis": "guess: the feeling; measured: few notes in the first half",
+      "expect": "Starts bare and fills out in the second half.",
+      "turned_down": [
+        {"title": "Example Song E", "why": "A chase. It would say the school is dangerous, and it is not."},
+        {"title": "Example Song F", "why": "Big from the start, so finding the shadow could not grow."}
+      ]
+    }
+  },
+  "cues": [
+    {"start": 0.0, "song": "home", "line": "my shadow stayed at", "hit": [6.0, 0.0], "fade": [0.01, 0.4],
+     "scene": "He pretends losing his shadow is funny.", "music_says": "He is fine. Too fine."},
+    {"start": 41.2, "song": null, "line": "nothing waved back", "hear": "wind and one flag rope",
+     "scene": "He waves at the wall.", "music_says": "<what losing the music tells us>"},
+    {"start": 43.0, "song": "search", "line": "so I went looking", "hit": [71.5, 84.6], "fade": [0.8, 0.3],
+     "scene": "He searches the empty school.", "music_says": "He wants it back more than he admits."},
+    {"start": 123.1, "song": "home", "line": "we walked home together", "hit": [6.0, 123.1], "fade": [0.03, 0.01],
+     "shape": [[137.6, 0], [137.85, 6]], "changed": "He was pretending the first time. Now it is true.",
+     "scene": "The same walk home, now with two of them.", "music_says": "He really is fine."}
+  ]
+}
+```
+
+- A cue ends where the next one starts, and the last ends at `end`, the film's length. `song: null` is a planned silence and needs `hear`. A returning song needs `changed`.
+- `line` quotes three or more words spoken in that scene, as the word times have them. For a scene with only a word or two, or none, quote the line around or beside it.
+- `hit` is [second in the song, second in the video]. The builder slides the song so they meet. Add it after measuring.
+- Optional in a cue: `fade` [in, out] in seconds (default [0.03, 0.5]; the last cue needs [0.03, 0.01] for its hard cut) and `shape` as [video second, dB] points. The level holds before the first point and after the last, so one louder moment needs four: `[[44.5, 0], [45, 3], [49, 3], [49.5, 0]]`.
+- Optional for the whole film, beside `end`: `under`, how far the music sits below the voice (default 16 LU).
+- `user_choice` quotes the user when they name a song. It waives the rivals and allows one song throughout.
+
+```sh
+K="$HOME/.codex/skills/kreelux/scripts"
+uv run "$K/scene_music.py" 03_audio/music.json 03_audio/take-words.json
+```
+
+This refuses missing or repeated reasons and any that lean on numbers, tags or popularity. Fix a refused choice by choosing again, never by rewording it, unless the flagged word belongs to the story and not the song, as in "Clyde beat him home".
+
+Put the printed scenes in plan 07 with each song's reason and rivals. In the single plan approval give every song and runner-up one plain line: why, file name, YouTube Audio Library, and size (about 2.4 MB per minute). Say that approving the plans approves those downloads.
+
+## Build it at the start of Step 4
+
+Download only the approved files into `03_audio/music/`, measure them, check each `expect`, then add the `hit` times and mix:
+
+```sh
+K="$HOME/.codex/skills/kreelux/scripts"
+uv run "$K/scene_music.py" 03_audio/music/*.mp3
+uv run "$K/master_audio.py" --voice 03_audio/take.wav --words 03_audio/take-words.json \
+  --music 03_audio/music.json --output 03_audio/mix-01.wav
+```
+
+This first mix has no effects. When the Step 8 action is final, make `03_audio/sfx.wav` and mix again with `--sfx 03_audio/sfx.wav` under the next number for Step 9.
+
+Put a song's own stop, swell or drop on the word or action that earns it. Change songs in a silence, under an action sound or at the end of a sentence. After the final word lift the last cue about 6 dB, then cut hard. Skip the lift in the ocean profile or when the story ends quietly.
+
+Read `mix.music` in `mix-01.wav.master.json`. Move any song stop, big change or silent word that lands in the wrong place. Songs often open with a second of nothing, which shows up as a stop at the start of a cue. While someone is talking the music barely moves the loudness range. If it is above 4, mix once without `--music`. Still above 4 means the voice is the cause, so say that and leave the music alone. Otherwise a long stretch without words is the cause, so lift the music there with `shape` or leave it silent.
+
+## Let the user hear it
+
+In Step 9 put the newest mix on a copy and show the copy. Leave `rough-cut.mp4` unchanged, because the Blender transfer checks it. Run from the episode folder, with the current take:
+
+```sh
+TAKE=04_three/take-01
+ffmpeg -v error -nostdin -n -i "$TAKE/review/rough-cut.mp4" -i 03_audio/mix-02.wav -map 0:v:0 -map 1:a:0 \
+  -c:v copy -c:a aac -b:a 192k -movflags +faststart "$TAKE/review/rough-cut-music.mp4"
+```
+
+List the songs by time with their reasons. Say that you could not listen, and point out your least certain moment. Music changes join the Step 10 batch and use no picture repair round. Save a changed mix and copy under the next number and send that copy with your next message. Use the newest mix in Steps 11 and 13.
+
+After the user responds, add to `music-taste.md`: date, episode, song, scene, their exact words and what they may mean. One reaction is a clue about one song in one scene, not a rule. No comment is not approval. Never copy that file into this skill, which is public.
+
+## When songs are not available
+
+1. Reuse a song already on this Mac whose `music.json` records the licence, if it passes the same tests.
+2. In the next message that needs a reply, ask the user to sign in to YouTube Studio in Chrome or put named songs in `03_audio/music/`.
+3. Keep working and try again before Step 9. With no music by then, show voice and effects and say so.
+
+If the plans are already signed, leave plan 07 and its receipt alone and keep the choices in `03_audio/music.json`. Ask once, in the next message that needs a reply, to approve each song and runner-up with its reason, file, source and size.
+
+If the user declines music, record their words and mix without it. For a song they supply, check whether its licence needs a credit, because uploads carry none.
+
+The library licence covers monetised YouTube videos but not sharing the music files by themselves. Keep songs in the episode folder and the private archive, never in the skill.
