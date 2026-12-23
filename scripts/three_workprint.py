@@ -40,6 +40,19 @@ def check_binding(record, hashes):
     need(all(record[k] == v for k, v in hashes.items()), "Stale take or GLB")
 
 
+def need_triangles(glb):
+    """Blender 5.2 crashes on a glTF mesh that has points but no triangle, so name it before the import."""
+    with glb.open("rb") as stream:
+        head = stream.read(20)
+        need(len(head) == 20 and head[:4] == b"glTF" and head[16:] == b"JSON", "Not a packed GLB")
+        data = json.loads(stream.read(struct.unpack("<I", head[12:16])[0]))
+    counts = [row["count"] for row in data.get("accessors", ())]
+    names = {node["mesh"]: node.get("name", "unnamed") for node in data.get("nodes", ()) if "mesh" in node}
+    empty = [names.get(i, f"mesh {i}") for i, mesh in enumerate(data.get("meshes", ())) if any(
+        p.get("mode", 4) == 4 and counts[p.get("indices", p["attributes"]["POSITION"])] < 3 for p in mesh["primitives"])]
+    need(not empty, f"Meshes with no triangle: {', '.join(empty[:8])}. Leave them out of the Three.js export")
+
+
 def verify_frames(take, frames, hashes):
     capture_path = frames / "capture.json"
     capture = read_json(capture_path)

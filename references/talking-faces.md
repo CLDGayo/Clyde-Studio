@@ -54,3 +54,7 @@ For a deliberate reaction, insert or replace a key in the sorted cues and restor
 Merge all tracks into the [single take](three-animation.md#animate-the-whole-cut) and sort the combined [events](three-animation.md#event-sidecar) by frame. Keep discrete scale keys, export all layers with `onlyVisible: false` and `trs: true`, and keep each actor’s layer order. After export and playback, call `speech.restore()` and `bank.dispose()` on the working copy. Retain the original rig and editable cue data.
 
 Check the full rough cut in Step 9. Look for the first spoken sound, closed pauses, handoffs between speakers, changes across cuts and the last word. Apply corrections in Three.js within Step 10’s existing budget. In Step 11 compare the reopened Blender selector with the exported layer on the same frames. The selector value is the layer’s zero-based index in the actor’s group. Map event `open` to `mouth_open` and include the held expression at both shot boundaries in the audit manifest.
+
+## Repeat face touch-ups on every mouth
+
+A talking face is a copy of the still one, and the copy keeps its "already touched up" mark. Red heart eyes and freckles then vanish while the actor speaks. Record touch-ups per mouth picture, run them on all eight speaking mouths, and compare still and talking versions side by side (We Woke Up in Steal An Egg, Dad's hearts).

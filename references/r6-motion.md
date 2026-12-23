@@ -60,3 +60,13 @@ node tests/test_r6_sweep.mjs "$PROJECT" assets/r6/clyde-hulls.json
 ```
 
 The first test recomputes the motion and transition screens and compares the actual exported binary keys. Append --dressed and the path to the matching Clyde-Motions.glb to check the full demonstration asset as well. The second compares a small exhaustive grid against direct geometry checks and exercises boundary and invalid input cases.
+
+## Close the shoulder on raised arms
+
+An R6 arm turns about the middle of its top edge, so an arm raised or spread beyond about 45 degrees leaves daylight at the shoulder. Slide it toward the body until it touches, then check the pose from its shot camera. The motion audit does not see this gap (We Woke Up in Steal An Egg, T04 and T05).
+
+For a thrown prop, look at every second frame from the shot camera. Checking only the throw and the catch misses a path that crosses a face (same episode, T12).
+
+## Keep several heads on one body apart
+
+When heads on one body move against each other, measure two things on every frame of the shot: how much of each head is inside another, and how much of each the shot camera sees. Heads that pull toward the middle merge, so let them argue by pulling apart, and turn the middle face instead of swinging its neck. Do this for the whole shot. A fix on the counted line alone left the same overlap two seconds later (same episode, T12).

@@ -13,7 +13,7 @@ import numpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prepreview_audit import file_sha256, need, read_json  # noqa: E402
 from repair_cut import write_record  # noqa: E402
-from three_workprint import assemble_review, check_binding, inputs  # noqa: E402
+from three_workprint import assemble_review, check_binding, inputs, need_triangles  # noqa: E402
 
 AXES = Matrix.Rotation(math.pi / 2, 4, "X")
 BACK = AXES.inverted()
@@ -389,6 +389,7 @@ def stage_motion(path, reference, output, *, workprint):
     if output.exists():
         raise FileExistsError(output)
     take, glb, hashes = inputs(path)
+    need_triangles(glb)
     record = read_json(workprint)
     check_binding(record, hashes)
     movie = workprint.with_name("rough-cut.mp4")

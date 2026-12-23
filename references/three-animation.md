@@ -168,5 +168,16 @@ node "$K/three_review.mjs" take.json transfer-player.html --reference world.ndjs
 ```
 
 A matching import proves the motion was carried over, not that it looks good. Keep the editable JS modules, source snapshot, take, GLB, `events.json`, reference, `transfer.json` and `binding.json` together. Rerun `verify` after any change to the saved file.
+**Check these on the first finished stills** (We Woke Up in Steal An Egg, 2026-12-23). Each looked right in Three.js and wrong in EEVEE:
+
+- A daylight HDR holds a real sun. With a sun lamp in the scene, clamp the HDR to about 8, or everything casts two shadows.
+- Use dithered transparency for glass, ground and back layers. Blended layers flicker as the camera moves.
+- Make printed faces matt. Let floating signs and prices cast no shadow. Flip normals on two-sided leaves.
+- Turn reflections off (`specular_factor = 0`) on helper lights near a window or mirror. The glass shows them as pale discs from metres away.
+- List every lamp switch in the take's `controls` and normalize every exported quaternion, or `verify` stops.
+- Keep floors, each outer wall and hidden backings as separate meshes. One open shell can make the camera check read a hall as solid.
+
+Stage refuses a GLB mesh that has points but no triangle: Blender 5.2 crashes on it. Leave the named scrap out of the Three.js export.
+
 4. If transfer, playback or delivery exposes a defect, identify the first affected frame. [Return to Three.js](#repair-in-threejs) for any correction, including export mapping. Keep the same ledger. Invalidate stale evidence and import the newly verified revision into a clean finishing file. Never patch a shot in Blender or transfer every intermediate repair attempt.
 5. Take the saved file through the [finish line](finish-line.md#step-11-prove-one-saved-file). Keep the cinematic, photorealistic world, props and lighting, original Roblox cast, approved renderer and EEVEE production defaults. Show a synchronized side-by-side for complex or repaired actions at normal speed and one-third speed using matching Three.js and Blender preview frames. Align the same frame numbers, camera and take. Use clean frames already available, capturing the updated Three.js take if needed. The comparison supplements the full preview movie and Checkpoint 3. Only the file that passed the finish line proceeds through Step 12 to final export.
