@@ -8,11 +8,14 @@
       [--music 03_audio/music.json | --bed 03_audio/bed.wav] [--sfx 03_audio/sfx.wav] \
       [--words 03_audio/take-words.json] \
       --output 05_output/master.wav [--bed-under 8] [--bed-dip 95-106:6 ...] \
-      [--target-lufs -10.5] [--true-peak -1.0]
+      [--target-lufs -10.5] [--true-peak -1.0] [--video 05_output/final.mp4]
 
 New episodes use --music, the scene-by-scene plan in references/scene-music.md. Its cues
 are already levelled and run to the film's end, so --bed-under and --bed-dip do not apply.
 --bed is for an approved existing mix or a recreation.
+
+--video also puts the finished mix on a copy of that video, beside --output with the ending
+.mp4. The picture is copied bit for bit, so new music never needs a render.
 
 The bed gain is set so the bed sits --bed-under dB (RMS) under the voice inside the
 speech windows (the words' spans, or gated voice RMS without --words). Each
@@ -216,6 +219,28 @@ def master(voice, output, *, bed=None, music=None, sfx=None, words=None, bed_und
     return report
 
 
+def put_on(video, sound, output):
+    """Put a mastered sound on a copy of a video. Refuse it unless the picture is bit-for-bit the same."""
+    def seconds(path, stream):
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=duration",
+                              "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout
+        return float(out.split()[0])
+
+    def picture(path):
+        return subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:v:0", "-c", "copy",
+                               "-f", "md5", "-"], capture_output=True, text=True, check=True).stdout
+
+    length, sounded = seconds(video, "v:0"), seconds(sound, "a:0")
+    if sounded > length + 0.05:
+        raise ValueError(f"The sound runs {sounded:.2f} s but {video} is {length:.2f} s. Fix the plan's end.")
+    done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-i", str(video), "-i", str(sound), "-map", "0:v:0",
+                           "-map", "1:a:0", "-c:v", "copy", "-af", f"apad=whole_dur={length}", "-c:a", "aac",
+                           "-b:a", "192k", "-movflags", "+faststart", str(output)])
+    if done.returncode or picture(video) != picture(output):
+        output.unlink(missing_ok=True)
+        raise ValueError(f"The picture of {video} could not be copied exactly, so no video was saved.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--voice", type=Path, required=True)
@@ -224,6 +249,7 @@ def main():
     parser.add_argument("--sfx", type=Path)
     parser.add_argument("--words", type=Path, help="aligner JSON rows with start and end (speech windows)")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--video", type=Path, help="also put the mix on a copy of this video, picture untouched")
     parser.add_argument("--bed-under", type=float, default=8.0, help="dB the bed sits under the voice in speech")
     parser.add_argument("--bed-dip", action="append", default=[], metavar="START-END[:DB]")
     parser.add_argument("--target-lufs", type=float, default=-10.5)
@@ -233,6 +259,11 @@ def main():
         parser.error("--bed-dip needs --bed.")
     if args.music and (args.bed or not args.words):
         parser.error("--music replaces --bed and needs --words.")
+    copy = args.output.with_suffix(".mp4")
+    if args.video and args.output.suffix != ".wav":
+        parser.error("--output must end in .wav; the video is saved beside it as .mp4.")
+    if args.video and (not args.video.is_file() or copy.exists()):
+        parser.error(f"--video needs an existing video, and {copy} must not exist yet.")
     if args.bed:
         print("Note: --bed is for an approved existing mix or a recreation. New episodes use --music "
               "(references/scene-music.md).", file=sys.stderr)
@@ -243,6 +274,11 @@ def main():
     try:
         report = master(args.voice, args.output, bed=args.bed, music=args.music, sfx=args.sfx, words=args.words,
                         bed_under=args.bed_under, dips=dips, target_lufs=args.target_lufs, true_peak=args.true_peak)
+        if args.video and report["status"] != "pass":
+            print("No video was saved, because the sound failed its check.", file=sys.stderr)
+        elif args.video:
+            put_on(args.video, args.output, copy)
+            print(f"Saved {copy}. Its picture is an exact copy of {args.video}.", file=sys.stderr)
     except ValueError as exc:  # a refused plan or bed: the reason, not a traceback
         parser.error(str(exc))
     print(json.dumps(report, indent=1))

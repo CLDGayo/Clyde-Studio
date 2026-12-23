@@ -111,7 +111,7 @@ uv run "$K/master_audio.py" --voice 03_audio/take.wav --words 03_audio/take-word
   --music 03_audio/music.json --output 03_audio/mix-01.wav
 ```
 
-This first mix has no effects. When the Step 8 action is final, make `03_audio/sfx.wav` and mix again with `--sfx 03_audio/sfx.wav` under the next number for Step 9.
+This first mix has no effects. When the Step 8 action is final, make `03_audio/sfx.wav` and mix again for Step 9.
 
 Put a song's own stop, swell or drop on the word or action that earns it. Change songs in a silence, under an action sound or at the end of a sentence. After the final word lift the last cue about 6 dB, then cut hard. Skip the lift in the ocean profile or when the story ends quietly.
 
@@ -119,17 +119,39 @@ Read `mix.music` in `mix-01.wav.master.json`. Move any song stop, big change or 
 
 ## Let the user hear it
 
-In Step 9 put the newest mix on a copy and show the copy. Leave `rough-cut.mp4` unchanged, because the Blender transfer checks it. Run from the episode folder, with the current take:
+In Step 9 add `--video` to that second mix and show the copy it makes. `rough-cut.mp4` stays unchanged, because the Blender transfer checks it. Run from the episode folder, with the current take:
 
 ```sh
-TAKE=04_three/take-01
-ffmpeg -v error -nostdin -n -i "$TAKE/review/rough-cut.mp4" -i 03_audio/mix-02.wav -map 0:v:0 -map 1:a:0 \
-  -c:v copy -c:a aac -b:a 192k -movflags +faststart "$TAKE/review/rough-cut-music.mp4"
+K="$HOME/.codex/skills/kreelux/scripts"
+uv run "$K/master_audio.py" --voice 03_audio/take.wav --words 03_audio/take-words.json \
+  --music 03_audio/music.json --sfx 03_audio/sfx.wav \
+  --video 04_three/take-01/review/rough-cut.mp4 --output 03_audio/mix-02.wav
 ```
 
 List the songs by time with their reasons. Say that you could not listen, and point out your least certain moment. Music changes join the Step 10 batch and use no picture repair round. Save a changed mix and copy under the next number and send that copy with your next message. Use the newest mix in Steps 11 and 13.
 
 After the user responds, add to `music-taste.md`: date, episode, song, scene, their exact words and what they may mean. One reaction is a clue about one song in one scene, not a rule. No comment is not approval. Never copy that file into this skill, which is public.
+
+## Swap the music on a finished video
+
+The render makes only pictures and the sound is joined on afterwards, so new music never needs a render (user, 2026-12-24). Swap when YouTube or Facebook flags a song or the user wants another one. YouTube [blocks any Short over one minute](https://support.google.com/youtube/answer/15424877) while it has an active copyright claim, so a claim is urgent.
+
+1. Read the notice with the user: which site, which song, which seconds. Never dispute, accept or delete anything without their yes.
+2. Copy `music.json` to `music-02.json` and replace only that song, runner-up first. The same tests, check and download approval apply.
+3. Mix it onto the finished, captioned video:
+
+   ```sh
+   K="$HOME/.codex/skills/kreelux/scripts"
+   uv run "$K/master_audio.py" --voice 03_audio/take.wav --words 03_audio/take-words.json \
+     --music 03_audio/music-02.json --sfx 03_audio/sfx.wav \
+     --video 05_output/final.mp4 --output 05_output/final-02.wav
+   ```
+
+   This saves `final-02.mp4` only if its picture is bit for bit the same as `final.mp4`. Without `--music` it makes a version with voice and effects only. For one site, use a name like `final-facebook.wav`.
+4. [Gate the new copy](youtube-packaging.md#master-and-gate-the-short) with that section’s step 3 command. Keep `--captions 05_output/final.mp4.captions.json`, because the captions did not change, and use `--out qa/final-02-measure.json`. Then let the user hear it.
+5. YouTube [can't replace an uploaded file](https://support.google.com/youtube/answer/55770), so the new version is a new upload with a new link, and views and comments stay behind. If the post already has viewers, first offer YouTube Studio's own [song removal or replacement](https://support.google.com/youtube/answer/2902117), which edits the same post but can’t be undone. YouTube says [Audio Library songs won’t be claimed](https://support.google.com/youtube/answer/3376882), so a claim on one may be a mistake the user can dispute. On Facebook use what the notice offers. Upload, hide or delete only with the user's yes.
+
+Keep the voice, words, `sfx.wav`, every `music*.json` and its songs until the user archives the episode.
 
 ## When songs are not available
 

@@ -24,6 +24,8 @@ For the [shape checks](shape-priority.md), reuse the existing rows. Step 4 owns 
 
 ### Carry the story through Steps 4–8
 
+For a story that [follows a source](story-and-voice.md#follow-what-the-user-gives-you), name the source-list row behind every creature, place and key prop, and the picture its model must match. Anything without a row needs the user’s approval first.
+
 For R6 actors, include the [motion ID](r6-catalog.md) or custom move, control mapping, support, travel and [transition](r6-motion.md) in the existing cast and animation rows. Plan fit work for studies and flagged blends. Keep the same five files and approval.
 
 Inside the existing five plans, use the [timed beats](story-and-voice.md#measure-story-timing) to mark the premise, reusable detail, discovery or reversal, Clyde's decision, climax and changed final image when applicable. Reuse cue IDs and word times. Keep these notes in the existing rows. A single discovery may serve several roles.

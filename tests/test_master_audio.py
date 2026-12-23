@@ -98,6 +98,19 @@ with TemporaryDirectory() as tmp:
         raise AssertionError("existing output was overwritten")
     except FileExistsError:
         pass
+    # Swapping the sound copies the picture bit for bit, pads a short sound and refuses a long one.
+    clip = lambda name, s: subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc=s=64x64:r=24:d={s}",
+                                           "-c:v", "libx264", str(tmp / name)], check=True) and tmp / name
+    swap = lambda video, out: subprocess.run([sys.executable, str(SCRIPT), "--voice", str(voice), "--output",
+                                              str(tmp / out), "--video", str(video)], capture_output=True, text=True)
+    film = clip("film.mp4", 10)
+    done = swap(film, "film-02.wav")
+    assert done.returncode == 0 and "exact copy" in done.stderr, done.stderr
+    assert len(load(tmp / "film-02.mp4")) >= 9.9 * SR
+    assert db(load(tmp / "film-02.mp4")[:8 * SR]) > -40
+    assert swap(film, "film-02.wav").returncode == 2  # never overwrites
+    assert "must end in .wav" in swap(film, "film-03.mp4").stderr and not (tmp / "film-03.mp4").exists()
+    assert "The sound runs" in swap(clip("short.mp4", 3), "short-02.wav").stderr and not (tmp / "short-02.mp4").exists()
     # CLI: a dip without a bed is a usage error; a target the ceiling cannot reach exits 1 with a report.
     cli = [sys.executable, str(SCRIPT), "--voice", str(voice)]
     assert subprocess.run(cli + ["--output", str(tmp / "x.wav"), "--bed-dip", "1-2"], capture_output=True).returncode == 2

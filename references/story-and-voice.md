@@ -16,7 +16,7 @@ Other files link to this table instead of repeating its numbers. New Shorts defa
 | Sound | [Songs chosen for what each scene means](scene-music.md), 16 LU under the voice, with planned silences and usually a lift after the last word; sparse SFX; last word held about 2.3 s, then a hard cut | [Scene music](scene-music.md) with its biggest change at the climax | [Scene music](scene-music.md) to the last frame, with no lift after the last word; a stereo whoosh under the first second; one signature sound in the longest pause, captioned as stretched capitals (`burn_captions.py --sfx`); sparse SFX; last word held about 1.2 s, then a hard cut |
 | `measure_short.py` | `--profile reference` | `--profile fast-cut` | `--profile ocean` |
 
-**All profiles.** Clyde from *My Map Only Shows Lost Things* leads and narrates in the first person. Use the user’s premise when supplied. Otherwise develop an original premise. Vary the opening sentence to fit the image and Clyde’s voice. Characters are classic R6 blocks on Kreelux’s Blocky rig in the [default Kreelux look](blender.md#default-character-look): modelled clothes and hair, satin toy-plastic finish. Build photoreal scenery, buildings, furnishings, vehicles and props around that cast. Keep both looks in every profile. Render EEVEE at 8 TAA samples with the `photoreal` look, AgX Medium High Contrast, one shadow key, depth of field, 180° motion blur, and no shake. Single-word captions cover at least 97% of frames after the first word. The master measures −10 to −11 LUFS, LRA at most 2 LU (warn up to 4), true peak −1.0 dBTP or lower.
+**All profiles.** Clyde from *My Map Only Shows Lost Things* leads and narrates in the first person. Use the user’s premise when supplied. If they gave something to study or follow, [follow it](#follow-what-the-user-gives-you). Otherwise develop an original premise. Vary the opening sentence to fit the image and Clyde’s voice. Characters are classic R6 blocks on Kreelux’s Blocky rig in the [default Kreelux look](blender.md#default-character-look): modelled clothes and hair, satin toy-plastic finish. Build photoreal scenery, buildings, furnishings, vehicles and props around that cast. Keep both looks in every profile. Render EEVEE at 8 TAA samples with the `photoreal` look, AgX Medium High Contrast, one shadow key, depth of field, 180° motion blur, and no shake. Single-word captions cover at least 97% of frames after the first word. The master measures −10 to −11 LUFS, LRA at most 2 LU (warn up to 4), true peak −1.0 dBTP or lower.
 
 For an explicit alternate format use the [delivery presets](production-fidelity.md#delivery) across the entire take. Pacing remains independent of the delivery raster.
 
@@ -24,7 +24,26 @@ The table sets production targets for pacing, sound and picture. Use the same st
 
 **Confirm the inputs.** “Use defaults” fills open settings from the reference column and keeps what the user supplied. A story number picks that premise; a delegated premise is yours to choose. If runtime, shot count or shot length conflict, ask which wins. Scale the word count to a custom runtime from the wpm range. Record the profile and values for Steps 2–13. An episode in production keeps its approved profile, timing, frame rate and raster, whichever profile it uses. A direct later-step request uses defaults plus stated values.
 
+## Follow what the user gives you
+
+When the user names or attaches a video, game, show or story and asks you to study it, follow it, base a story on it or make something like it, tell that story. Don't turn it into a different one. “Just follow what I say” (user, 2026-12-24). Where any other rule in the skill about the story, format, cast, places, look, critique or scoring disagrees with this section, this section wins. A loose version needs the user's own words, such as “only use its style”. It then goes through the normal Step 1 with that source as the style reference.
+
+1. **Study all of it.** Take the sources in the order the user gives. Watch a video to its end through timed frames and a transcript. Check a game or another real thing on its own pages or wiki. If you can't open something, say so and ask. Never fill the gap with a guess.
+2. **List what is in it.** Save `01_formula/source-list.md`: the premise, the goal, the events in order with times or levels, every character and creature with how it looks and acts, the places, the rules, the running jokes and the ending.
+3. **Keep it.** Use the same premise, goal, order of events, creatures, places, rules and ending. A creature keeps its real name, look and behavior. If sources disagree, the user's words win, then the video, then the real game.
+4. **Add nothing.** Invent no creature, power, rule, villain, secret, twist, theme or holiday. If the story needs something the video lacks, take it from the real game and list it under “Not in your source”. If the game lacks it too, ask. If the user gives only a game or place with no story, build a simple one from its real goals, creatures, items, places and rules, and show in the match table which ones each event uses.
+5. **Fit the length by cutting.** Drop whole events. Keep the ones the ending needs and the reason each kept scene leads to the next. Never swap an event for a new one. If the ending can't fit, ask which part to keep.
+6. **Put Clyde in it.** Clyde takes the main role and his family or friends take the roles of ordinary people. Creatures and named game or show characters stay themselves. Use Kreelux's cast style, camera and format. Its realistic surfaces and light go on the source's real shapes and colors, so a blocky world stays blocky. Write new narration and build every model, picture and sound yourself. Never reuse its sentences, footage, voice, music or files. An explicit [1:1 recreation](production-fidelity.md#full-film-reconstruction) keeps its own rules.
+
+**Show the match in Step 1.** Above the beat table put one row per source event: what happens in the source, what happens in ours, and `kept`, `cut` or `changed` with the reason. `kept` means nothing is missing. If part of an event is dropped, write `changed` and say what is gone. Under it write “Not in your source:” and list everything you added, or “nothing”. The user approves this with the beat table.
+
+**Suggest, never apply.** Critics, audits and scores may find a weakness in the source's story. Put the fix under “Ideas that would change it” and use it only after a yes. A weakness the source already has never blocks a PASS. If a name, logo or character design worries you for rights reasons, say so in one line with the official page and ask. Never redesign it quietly.
+
+**Carry the list to the end.** The script, the five plans, the models and the reviews use the same list. Before modeling a creature or place, look at pictures of the real one. Any creature, place, event or key prop on screen that is on neither the list nor the approved table is a mistake to fix, background life included.
+
 ## Study the stories
+
+**Skip this section for a story that [follows something the user gave you](#follow-what-the-user-gives-you).**
 
 Do this once in Step 1 **before** offering hooks, outlines or full story batches. On a direct Step 2 start, reuse the recorded comparison or supply it now. For vault access use the project’s Obsidian instructions. Start with the existing studies under `Roblox Second Brain/3D Roblox Shorts/01_formula/`:
 
@@ -34,7 +53,7 @@ Do this once in Step 1 **before** offering hooks, outlines or full story batches
 
 Compare at least three distinct stories with different ways of resolving a question. Include examples beyond the two ocean stories. For the selected pitch, include a comparable lower-viewed story among the examples when available. Identify one thing both do well and one meaningful difference. Reuse the comparison across the batch. For each, identify the opening image, ordinary consequence, personal stake, early detail, later meaning and visible change where supported. A reunion, an act of empathy and a reversal in a friendship can each carry a climax. Distinguish recurring patterns from details unique to a particular Short. Name the examples and give a compact takeaway in the existing beat table notes. Cite the study section or available time, and distinguish study summaries from exact transcripts.
 
-Use the user’s specified references when supplied. If a saved study is unavailable, use other available transcripts or notes and state gaps. Ask for missing examples only when the comparison cannot be made. Never claim to have watched a video from a summary. Carry the storytelling technique into an original situation with different characters, events, language and resolution. Keep Clyde and the established series cast.
+If a saved study is unavailable, use other available transcripts or notes and state gaps. Ask for missing examples only when the comparison cannot be made. Never claim to have watched a video from a summary. From these saved studies carry only the storytelling technique into an original situation with different characters, events, language and resolution. Keep Clyde and the established series cast.
 
 ### Retention guidance
 
@@ -98,7 +117,7 @@ Give each shot a spoken cue, camera move, action, effect and expression. A sente
 
 **Write Clyde as the protagonist.** His choices drive the turning point and outcome. Preserve user-specified material and flag any conflict with that role. Reuse a returning character when their relationship fits. Use first names on screen ([cast rules](blender.md#cast-and-expressions)).
 
-**Check originality.** Compare the premise, rule and payoff against prior story notes with the vault search. Revise close repeats and flag overlaps in a supplied script.
+**Check originality.** For a story that follows a source, check it against the [source list](#follow-what-the-user-gives-you) instead. Otherwise compare the premise, rule and payoff against prior story notes with the vault search. Revise close repeats and flag overlaps in a supplied script.
 
 **Check the tone.** Use the chosen mood, or infer it and state it.
 
@@ -119,7 +138,7 @@ Fix mismatches, then run the audit below. In the result, state the tone and how 
 | Fair setup and payoff | Pair a specific early line or visual cue with its later return. Remove the early clue in thought. Does the resolution lose meaning, or could a surprise fact still solve everything? |
 | Choice and emotional impact | Identify Clyde’s consequential choice and the reaction it earns. If a stranger could take his place with no loss, strengthen the personal connection. |
 | Ending | Point to the final image and the concrete difference from the opening. Remove the last joke in thought. Does the audience still understand what changed? |
-| Originality and variety | Name the closest reference and recent Clyde premise available. Explain how the conflict, choice and outcome differ. Check for recycled story structure as well as repeated words. |
+| Originality and variety | For a story that [follows a source](#follow-what-the-user-gives-you), name anything on neither the source list nor the approved table and remove it. Otherwise name the closest reference and recent Clyde premise available. Explain how the conflict, choice and outcome differ. Check for recycled story structure as well as repeated words. |
 
 In the same pass, [rate the ten script rows](retention-scorecard.md#rating-guide) from these checks and the beat table. Cite the early detail and its new meaning, the decision after the turn and the last image. Mark estimated times. Include the partial result with the existing verdict and link the row evidence. Recheck affected rows on the final draft. Never convert a point threshold into the storytelling verdict.
 

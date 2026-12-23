@@ -11,7 +11,9 @@ Work through 15 steps, one at a time. A new run starts at Step 1. Resume from th
 
 Open each step with its number, what you will do, and what the user receives. Read its reference first. Ask one focused question about any unresolved input; an explicit choice for this run already answers it. Offer existing files for reuse, show the result, and wait for any required review. Steps 14 and 15 run only when requested.
 
-**Story development.** For new ideas, batches, scripts and revisions, [compare multiple SensBlox stories](references/story-and-voice.md#study-the-stories) before drafting. Give Clyde a personal reason to act, plant a clue that changes meaning, and let his choice change something we can see. Vary the conflict, relationships and ending. The production profile sets pacing. Run the [storytelling audit](references/story-and-voice.md#sensblox-storytelling-audit) on the actual script before recording. Preserve approved episodes and locked narration unless the user requests a revision.
+**Follow the user.** When the user gives a video, game, show or story to study, follow, base a story on or make something like, [follow it as given](references/story-and-voice.md#follow-what-the-user-gives-you) in every step. Keep its events, creatures, places, rules and ending, and invent nothing.
+
+**Story development.** For other new ideas, batches, scripts and revisions, [compare multiple SensBlox stories](references/story-and-voice.md#study-the-stories) before drafting. Give Clyde a personal reason to act, plant a clue that changes meaning, and let his choice change something we can see. Vary the conflict, relationships and ending. The production profile sets pacing. Run the [storytelling audit](references/story-and-voice.md#sensblox-storytelling-audit) on the actual script before recording. Preserve approved episodes and locked narration unless the user requests a revision.
 
 **Retention review.** Apply the [SensBlox timing findings](references/story-and-voice.md#retention-guidance) and [100-point retention scorecard](references/retention-scorecard.md) to new work. Use the Step 2 script review and Step 11 playback, then the existing production record. Scores are advisory editorial judgments. Never report a score as audience retention, withhold a preview for scoring or start an extra repair cycle. For a score-only request, assess the specified version and stop.
 
@@ -92,8 +94,8 @@ In Codex, use these approved targets at each step, phase change, direct jump or 
 
 | Step | Session | Fan-out |
 |---|---|---|
-| 1 | Opus 5.5 high | 4–6 hook ideators with distinct conflicts and relationships → 2–3 judges checking variety and originality |
-| 2 | Opus 5.5 high | one author drafts, 4–5 read-only critics cover causality, emotional payoff, originality, tone/titles and cues |
+| 1 | Opus 5.5 high | 4–6 hook ideators with distinct conflicts and relationships → 2–3 judges checking variety and originality. For a story that follows a source: one writer, then 2 checkers comparing every event and creature with the source |
+| 2 | Opus 5.5 high | one author drafts, 4–5 read-only critics cover causality, emotional payoff, originality (or the match to a followed source), tone/titles and cues |
 | 3 | Opus 5.5 high | after the five plans exist, one verifier per plan + one cross-plan reviewer for IDs, frames, continuity and dependencies |
 | 4 | Sonnet 5.5 medium | none |
 | 5 | Opus 5.5 high | 2–3 judges on the saved turnaround stills |
@@ -114,7 +116,9 @@ In Codex, use these approved targets at each step, phase change, direct jump or 
 
 Read [reference settings](references/story-and-voice.md#reference-channel-and-settings), [study the stories](references/story-and-voice.md#study-the-stories), [choose a story format](references/story-formats.md) and [critique each premise](references/story-and-voice.md#critique-each-premise). Use the saved studies first. Reuse that comparison for the batch.
 
-**Ask for the story format first.** For a new story, supplied premise or batch, open Step 1 with the question below and wait for the answer before generating hooks, pitches, outlines or critiques. If the user already chose a format, requested a mix or asked you to choose for this run, use that direction without asking again. Keep a recorded choice on resume.
+**Something to follow comes first.** If the user gave a video, game, show or story to study, follow or make something like, skip the format question, the SensBlox comparison and rival pitches. [Follow it as given](references/story-and-voice.md#follow-what-the-user-gives-you) and show the match table with the beat table for approval.
+
+**Otherwise ask for the story format first.** For a new story, supplied premise or batch, open Step 1 with the question below and wait for the answer before generating hooks, pitches, outlines or critiques. If the user already chose a format, requested a mix or asked you to choose for this run, use that direction without asking again. Keep a recorded choice on resume.
 
 > **Step 1 — Which story format would you like me to create?**
 >
@@ -227,7 +231,7 @@ Read [YouTube packaging](references/youtube-packaging.md#render-and-encode-the-s
 
 > Captions and music stay as you heard them in the rough cut. Is there anything to change? I’ll render the approved cut and show the MP4, title and tags.
 
-Before full-quality rendering, verify the [finish line](references/finish-line.md#step-13-render), Checkpoint 3 and Step 12 record all match the same saved revision. Reuse the music mix the user heard, rebuilt only for a requested change. Check the master and its AAC test encode with `master_audio.py` before committing to the full render. Run the heavy-shot benchmark at production settings and stop if it forecasts over 2 hours. Use the reviewed plan to render 8-sample `photoreal` PNG frames at the locked raster and FPS, defaulting to 1080 × 1920 and 24 fps. Use the [matching format check and protected caption placement](references/production-fidelity.md#delivery). Verify the encoded draft and approved master. [Compare every exported frame with the reviewed preview](references/youtube-packaging.md#find-and-redraw-broken-frames) and redraw any broken ones. Burn captions and gate the delivered encode with `measure_short.py`; in-flight episodes keep the approved raster and profile. Use the delivery checks to [finish the scorecard](references/youtube-packaging.md#master-and-gate-the-short) and report the result with the master. Make no cover, description or hashtags (user, 2026-12-12). Show the [title and tags](references/youtube-packaging.md#write-the-title).
+Before full-quality rendering, verify the [finish line](references/finish-line.md#step-13-render), Checkpoint 3 and Step 12 record all match the same saved revision. Reuse the music mix the user heard, rebuilt only for a requested change. Keep the voice, effects and songs as separate files so the [music can be swapped](references/scene-music.md#swap-the-music-on-a-finished-video) after a copyright notice without a render. Check the master and its AAC test encode with `master_audio.py` before committing to the full render. Run the heavy-shot benchmark at production settings and stop if it forecasts over 2 hours. Use the reviewed plan to render 8-sample `photoreal` PNG frames at the locked raster and FPS, defaulting to 1080 × 1920 and 24 fps. Use the [matching format check and protected caption placement](references/production-fidelity.md#delivery). Verify the encoded draft and approved master. [Compare every exported frame with the reviewed preview](references/youtube-packaging.md#find-and-redraw-broken-frames) and redraw any broken ones. Burn captions and gate the delivered encode with `measure_short.py`; in-flight episodes keep the approved raster and profile. Use the delivery checks to [finish the scorecard](references/youtube-packaging.md#master-and-gate-the-short) and report the result with the master. Make no cover, description or hashtags (user, 2026-12-12). Show the [title and tags](references/youtube-packaging.md#write-the-title).
 
 ### Step 14 — Upload the Short and Set Visibility
 
