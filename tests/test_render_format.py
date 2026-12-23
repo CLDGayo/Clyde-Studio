@@ -143,7 +143,8 @@ def check_encode():
         frames = root / "frames"
         frames.mkdir()
         real_run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
-                  "testsrc2=size=64x48:rate=60", "-frames:v", "5", "-start_number", "7",
+                  "testsrc2=size=64x48:rate=60,format=rgb24,setparams=color_primaries=bt709:color_trc=iec61966-2-1",
+                  "-frames:v", "5", "-start_number", "7",  # labelled sRGB, as Blender's PNGs are
                   str(frames / f"%0{shots.FRAME_DIGITS}d.png")], check=True)
         audio = root / "short.wav"
         real_run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=0.02", str(audio)], check=True)
@@ -153,7 +154,8 @@ def check_encode():
         finally:
             shots.subprocess.run = real_run
         probe = json.loads(real_run([ffprobe, "-v", "error", "-select_streams", "v:0", "-count_frames",
-                                     "-show_entries", "stream=r_frame_rate,avg_frame_rate,nb_read_frames,color_space,color_range",
+                                     "-show_entries", "stream=r_frame_rate,avg_frame_rate,nb_read_frames,color_space,color_range,"
+                                     "color_transfer,color_primaries",
                                      "-of", "json", str(video)], check=True, capture_output=True).stdout)
         truncated = root / "truncated"
         truncated.mkdir()
@@ -163,7 +165,7 @@ def check_encode():
         assert not (truncated / "video.mp4").exists()
     stream = probe["streams"][0]
     assert stream == dict(r_frame_rate="60/1", avg_frame_rate="60/1", nb_read_frames="5", color_space="bt709",
-                          color_range="tv"), stream
+                          color_range="tv", color_transfer="bt709", color_primaries="bt709"), stream
     (cmd,) = [cmd for cmd in commands if cmd[0] == ffmpeg]
     assert cmd[cmd.index("-vf") + 1] == shots.BT709 and not {"-filter:v", "-filter_complex", "-r"} & set(cmd), cmd
     assert not any(name in arg for arg in cmd for name in ("minterpolate", "tblend", "framerate=")), cmd

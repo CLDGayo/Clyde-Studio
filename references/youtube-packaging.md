@@ -7,11 +7,36 @@
 1. **Format and look.** Use the [settings table](story-and-voice.md#reference-channel-and-settings) and the Step 7 look on [Fast EEVEE](blender.md#set-lighting-and-render). In-flight episodes keep their approved raster, frame rate and range. Use Cycles only when the user asks for Cycles video, which still needs the budget gate. Each output frame is one render: constant frame rate, never frame-blend filters (`minterpolate`, `tblend`, `framerate`).
 2. **Render by shot.** Use the [direct-by-shot helper](../scripts/render_fast_eevee_shots.py). It renders each approved scene and camera range with the VSE off and the compositor’s File Output nodes muted, checks picture routes against the take (or the audit manifest and world-state ledger), runs the [render-graph picture checks](prepreview-audit.md#render-graph-picture-checks), and blocks any checked frame above **1,500,000 evaluated triangles**. Frames are 8-bit RGB **PNG**. On macOS run any render longer than a few minutes under `caffeinate -i -w <pid>` and keep the lid open: idle sleep stalled the Secrets Are Heavy render for two hours. Quote project paths, which may contain spaces, in render and encode scripts. Three.js tracks interpolate linearly across an in-shot camera cut, so motion blur on the last frame before each cut samples the camera and crowd moving toward the next shot. That frame shows a ghost crowd or an in-between view, whatever the blur position. Render those cut frames with motion blur off: the helper does this at every cut of a Three.js take. For other scripts get the cut list from `measure_short.py` or a camera-jump scan, then check that each one matches its own shot. Secrets Are Heavy v2 had this at frames 1125, 1400, 1801, 2481 and 3224.
 3. **Benchmark before export.** On a representative heavy shot, render one warm-up frame and **ten consecutive timed frames** at production settings to the production destination. Project the local time from seconds per frame, PNG writes included, times the inclusive frame count (`end - start + 1`). The cap is **2 hours (7,200 s)** for the full frame count. Over the cap, stop. Diagnose with the reported probe times, triangle totals and shadow key, comparing a render copy with a suspect collection culled or the key’s shadows off. Show the findings and offer 720 × 1280 upscaled by the caption pass (re-save the raster, set the plan `resolution`, repeat the Step 11 checks), fewer samples (6 or 4), or the `reference` or `fast` look. Expect the default `photoreal` look to exceed the cap on a heavy set. Ask before rendering over the cap. Rerun it after any scene, settings or destination change. Export rechecks the projection at shot boundaries and saves progress if it stops.
-4. **Encode.** Write a contiguous six-digit PNG sequence, check for missing or unreadable frames, and encode BT.709 H.264 at the approved constant frame rate. `--audio` muxes the [master](#master-and-gate-the-short), made before export and starting on the first exported frame; then [burn the captions](#burn-the-captions) and run the gate.
+4. **Encode.** Write a contiguous six-digit PNG sequence, check for missing or unreadable frames, and encode BT.709 H.264 at the approved constant frame rate. `--audio` muxes the [master](#master-and-gate-the-short), made before export and starting on the first exported frame.
+5. **Check every frame for render faults** with the steps below. Then [burn the captions](#burn-the-captions) and run the gate.
 
 The shot renderer clears temporary camera bindings before setting the approved camera. It checks scene and camera at render and write time for each drawn frame, including the benchmark. A mismatch blocks acceptance of that span. Keep the same checks in episode-specific paths. Compare the rendered picture with the approved view if a shot looks frozen. Resolve the camera route before changing the animation.
 
 Let the approved picture count determine the output length. Pad a short audio tail and avoid `-shortest`. The helper checks the decoded frame count with FFprobe before promoting the partial file. Match the captioned delivery count to the approved range too.
+
+### Find and redraw broken frames
+
+Blender sometimes draws a face blank or speckled for a few frames, and the same file comes out clean the next time. It happened five times on Dad Dives Into Lava, twice of them in the final export. A second render of the cut shows it, and the reviewed Step 11 preview is one. Do this after every full export of a Three.js cut, before burning captions. The comparison takes about a minute.
+
+1. Compare the export with its reviewed preview.
+
+   ```sh
+   uv run "$HOME/.codex/skills/kreelux/scripts/frame_faults.py" 05_output/export 04_three/qa/step11/preview \
+     --out 05_output/check
+   ```
+
+2. Look at every close-up on the sheets, worst first. The export is above the preview. Different blur, grain, sparks and thin ropes are normal: Lava had 339 moments and two faults, both among the first seven. A face or object that is blank, speckled or missing in the top picture is a fault. If only the bottom picture is broken, the fault was in the preview and nothing needs redrawing. The same fault can fill several close-ups.
+3. Redraw only the frames you confirmed, with the saved file that the plan names in `source.blend`. The tool repeats the finish review and picture checks, draws up to two good frames on each side as proof, and builds a corrected copy with its own `video.mp4`. It never changes the export. Do not edit a PNG in the corrected copy: unchanged frames are links to the export. If a frame beside the span does not match, nothing is replaced. Look at both pictures, widen the span if the fault is longer, and use a new `--output`.
+
+   ```sh
+   "$BLENDER" -b 04_three/finishing.blend --factory-startup --python-exit-code 1 \
+     -P "$HOME/.codex/skills/kreelux/scripts/redraw_frames.py" -- --plan 04_three/qa/step11/plan.json \
+     --export 05_output/export --spans 1306-1309 2051-2054 --audio 05_output/master.wav --output 05_output/corrected
+   ```
+
+4. Compare `05_output/corrected` with the preview again, into a fresh folder, because a redraw can go wrong too. Burn the captions on the corrected `video.mp4`. Log the frames, the result and the lesson code `EEVEE_FACE_FAULT` with the Step 13 incidents.
+
+A fault that is there again after a redraw is not a render fault. It is in the cut: treat it as a [visible problem](finish-line.md#sort-what-was-found).
 
 ### Prepare the render plan
 
@@ -86,7 +111,7 @@ uv run "$HOME/.codex/skills/kreelux/scripts/burn_captions.py" take-03/video.mp4 
      --bed-dip 106-112.75 --output 05_output/master.wav
    ```
 
-2. **Export** the picture with `--audio` set to that master, then burn the captions at the rendered size.
+2. **Export** the picture with `--audio` set to that master, [check its frames](#find-and-redraw-broken-frames), then burn the captions at the rendered size.
 3. **Gate the master.** It must exit 0; review warns with the user. Measure our master, never a re-encode; it takes minutes.
 
    ```sh
@@ -95,7 +120,7 @@ uv run "$HOME/.codex/skills/kreelux/scripts/burn_captions.py" take-03/video.mp4 
      --profile reference --out qa/final-measure.json
    ```
 
-   The reference profile checks the [settings table](story-and-voice.md#reference-channel-and-settings) targets, unique frames (at least 99%) and audio; each check passes, warns or fails. An episode on the fast-cut or ocean profile passes `--profile fast-cut` or `--profile ocean` instead. Episodes started before this profile use their approved profile or `--profile none`.
+   The reference profile checks the [settings table](story-and-voice.md#reference-channel-and-settings) targets, unique frames (at least 99%) and audio; each check passes, warns or fails. `colour_label` warns when the file does not say BT.709, which makes some players show other colours. Correct the label without encoding again: `ffmpeg -i in.mp4 -c copy -color_trc bt709 -bsf:v h264_metadata=transfer_characteristics=1 -movflags +faststart out.mp4`. An episode on the fast-cut or ocean profile passes `--profile fast-cut` or `--profile ocean` instead. Episodes started before this profile use their approved profile or `--profile none`.
 
    **Delivery scorecard.** With the final master, captioned encode and existing measurements, confirm speech intelligibility, accent timing, true peak, phone readability and synchronization. Reuse unchanged Step 11 evidence and update affected or pending [scorecard rows](retention-scorecard.md#when-to-score) against the delivery revision. Append the result and evidence to `qa/review_log.md` before preservation. Show the user the editorial score out of 100 and its verdict when complete, otherwise state the assessed points and missing evidence. This does not modify the bound Step 12 record, replace encode checks or require an extra render.
 

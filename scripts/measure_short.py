@@ -53,6 +53,8 @@ LOUDNESS = [
     ("loudness_lra", "lra", None, 2.0, "fail", (None, 4.0)),
     ("true_peak", "true_peak_dbtp", None, -1.05, "fail"),  # ebur128 prints 0.1 dB steps: -1.0 may be -0.95
 ]
+# Blender's sRGB label on a BT.709 movie: some players then show other colours.
+COLOUR = ("colour_label", "bt709", 1, None, "warn")
 PROFILES = {
     "reference": [
         ("runtime", "duration_s", 130, 150, "warn"),
@@ -67,6 +69,7 @@ PROFILES = {
         ("longest_hold", "longest_identical_s", None, FROZEN_TAIL_S, "warn"),
         ("pops", "pops", None, 0, "warn"),
         ("frozen_tails", "frozen_tails", None, 0, "warn"),
+        COLOUR,
         *LOUDNESS,
         ("wpm", "wpm", 180, 195, "fail"),
         ("pauses", "pauses_over_0_4s", None, 15, "fail"),
@@ -77,6 +80,7 @@ PROFILES = {
         ("runtime", "duration_s", 140, 160, "warn"),
         ("aspect", "aspect", 0.555, 0.57, "warn"),
         ("mean_shot", "mean_shot_s", 1.2, 1.6, "warn"),
+        COLOUR,
         *LOUDNESS,
         ("wpm", "wpm", 300, 325, "warn"),
         ("captions", "caption_coverage", 0.97, None, "warn"),
@@ -95,6 +99,7 @@ PROFILES = {
         ("longest_hold", "longest_identical_s", None, FROZEN_TAIL_S, "warn"),
         ("pops", "pops", None, 0, "warn"),
         ("frozen_tails", "frozen_tails", None, 0, "warn"),
+        COLOUR,
         *LOUDNESS,
         ("wpm", "wpm", 180, 205, "fail"),
         ("pauses", "pauses_over_0_4s", None, 15, "fail"),
@@ -111,7 +116,7 @@ def run(cmd):
 
 def probe(video):
     d = json.loads(run(["ffprobe", "-v", "error", "-show_entries",
-                        "stream=codec_type,width,height,r_frame_rate,avg_frame_rate,sample_aspect_ratio"
+                        "stream=codec_type,width,height,r_frame_rate,avg_frame_rate,sample_aspect_ratio,color_transfer"
                         ":format=duration", "-of", "json", str(video)]).stdout)
     v = next((s for s in d["streams"] if s["codec_type"] == "video"), None)
     info = {"duration_s": round(float(d["format"]["duration"]), 3),
@@ -119,7 +124,7 @@ def probe(video):
     if v:
         num, den = map(int, v["r_frame_rate"].split("/"))
         info.update(width=v["width"], height=v["height"], aspect=round(v["width"] / v["height"], 4),
-                    fps=round(num / den, 3))
+                    fps=round(num / den, 3), bt709=v.get("color_transfer") == "bt709")
         avg_n, avg_d = map(int, v.get("avg_frame_rate", "0/0").split("/"))
         info.update(avg_fps=avg_n / avg_d if avg_d else 0,
                     square_pixels=v.get("sample_aspect_ratio", "1:1") in ("1:1", "N/A"))

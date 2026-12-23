@@ -50,7 +50,10 @@ CAP_SECONDS = 7200
 PREVIEW_SAMPLES = 2
 STILLS = 8  # runs of at least this many frames in which nothing changes are drawn once; 0 draws every frame
 FRAME_DIGITS = 6
-BT709 = 'scale=out_color_matrix=bt709:out_range=tv'
+# Blender's PNGs say sRGB. ffmpeg 9.1 copies that label onto the movie whatever -color_trc asks for, so the frames are
+# relabelled here. setparams changes labels only, never the picture.
+BT709 = ('scale=out_color_matrix=bt709:out_range=tv,'
+         'setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv')
 
 
 class OccupancyError(RuntimeError):

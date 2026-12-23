@@ -12,11 +12,13 @@ from unittest import TestCase
 import wave
 
 import bpy
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import finish_gate  # noqa: E402
 import production_review  # noqa: E402
+import redraw_frames  # noqa: E402
 import render_fast_eevee_shots as shots  # noqa: E402
 from test_finish_gate import sha, write_case  # noqa: E402
 
@@ -55,6 +57,46 @@ def build(root):
     add("Left over", cube("Left over", .2), (1, 0, 0))
     add("Out of frame", cube("Out of frame", .2), (0, 0, 60))  # behind both cameras
     bpy.ops.wm.save_as_mainfile(filepath=str(root / "finishing.blend"))
+
+
+def redraw_check(root, plan):
+    """Two frames of the finished export are spoiled. A redraw brings back the same pictures without touching the export."""
+    export, shared = root / "final", root / "final/frames"
+    clean = {frame: shots.pixels(shared / f"{frame:06d}.png") for frame in range(1, 25)}
+    for frame in (5, 24):  # inside a shot, and the last frame of one, which has no blur
+        shared.joinpath(f"{frame:06d}.png").write_bytes((shared / "000020.png").read_bytes())
+    path = root / "plan.json"
+
+    def redraw(folder, *spans, **changes):
+        path.write_text(json.dumps({**plan, **changes}))
+        bpy.ops.wm.open_mainfile(filepath=str(root / "finishing.blend"))
+        return redraw_frames.redraw(path, export, spans, root / "mix.wav", root / folder)
+
+    for spans in (("12-13",), ("5-6", "6-7"), ("24-25",)):
+        with check.assertRaisesRegex(ValueError, "one shot"):
+            redraw("refused", *spans)
+    for spans in (("1-12",), ("13-15", "16-18")):  # nothing left in the shot to compare with
+        with check.assertRaisesRegex(ValueError, "no good frame"):
+            redraw("refused", *spans)
+    with check.assertRaisesRegex(ValueError, "samples"):
+        redraw("refused", "5-5", samples=8)
+    assert not (root / "refused").exists()
+    with check.assertRaisesRegex(RuntimeError, r"\[5\]"):  # a span beside the fault finds the fault
+        redraw("beside", "6-6")
+    assert not (root / "beside/frames").exists()
+
+    video = redraw("corrected", "5-5", "24-24")
+    got = {frame: root / f"corrected/frames/{frame:06d}.png" for frame in range(1, 25)}
+    off = {frame: np.abs(shots.pixels(png) - clean[frame]).max() for frame, png in got.items()}
+    assert max(off.values()) < 10 / 255, off  # the same pictures as the first time
+    assert [f for f, png in got.items() if not png.samefile(shared / png.name)] == [5, 24], "unchanged frames are not links"
+    for frame in (5, 24):
+        assert np.array_equal(shots.pixels(shared / f"{frame:06d}.png"), clean[20]), "the export was changed"
+    report = json.loads((root / "corrected/fast_eevee_report.json").read_text())
+    assert report["video_sha256"] == sha(video) and [row["first"] for row in report["redrawn"]] == [5, 24], report
+    label = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer",
+                            "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=True).stdout.strip()
+    assert label == "bt709", label  # a real Blender PNG, which says sRGB
 
 
 def main():
@@ -151,6 +193,7 @@ def main():
         # No blur on the last frame of a take shot, and never back into the shot before.
         assert blurred == {f: f not in (12, 24) and "START" for f in range(1, 25)}, blurred
         assert bpy.data.images.load(str(root / "final/frames/000001.png")).size[:] == (64, 96)
+        redraw_check(root, plan)
 
         for changes, pattern in ((dict(range_end=18, shots=plan["shots"][:2]), "whole take"),
                                  (dict(shots=[dict(plan["shots"][0], camera="Cam2"), *plan["shots"][1:]]), "cameras of the take"),

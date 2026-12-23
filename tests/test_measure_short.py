@@ -70,7 +70,7 @@ with TemporaryDirectory() as tmp:
     assert status["loudness_i"] == "fail" and status["true_peak"] == "pass" and status["pops"] == "warn"
     assert status["audio"] == "pass" and r["status"] == "fail" and measure(video, profile="none")["checks"] == []
     fast = {c["id"]: c["status"] for c in measure(video, captions=side, profile="fast-cut")["checks"]}
-    assert fast == {"runtime": "warn", "aspect": "warn", "mean_shot": "warn", "audio": "pass", "loudness_i": "fail",
+    assert fast == {"runtime": "warn", "aspect": "warn", "mean_shot": "warn", "colour_label": "warn", "audio": "pass", "loudness_i": "fail",
                     "loudness_lra": "pass", "true_peak": "pass", "captions": "pass"}, fast
     ocean = {c["id"]: c["status"] for c in measure(video, words=words, captions=side, profile="ocean")["checks"]}
     assert m["first_shot_s"] == 2.0 and ocean["hook_take"] == "warn" and ocean["long_takes"] == "pass", ocean

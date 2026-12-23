@@ -51,4 +51,4 @@ The cut is finished when it prints `READY`. Then record [Step 12](production-rev
 
 ## Step 13: render
 
-Run the same plan with `--mode export`. It repeats the finish line and the Step 12 record, checks every frame again and keeps motion blur from smearing across a cut. A plan or file that changed after the review is refused. The two-hour limit still applies.
+Run the same plan with `--mode export`. It repeats the finish line and the Step 12 record, checks every frame again and keeps motion blur from smearing across a cut. A plan or file that changed after the review is refused. The two-hour limit still applies. Then [compare the export with the reviewed preview](youtube-packaging.md#find-and-redraw-broken-frames) and redraw any frames that Blender drew wrong.
