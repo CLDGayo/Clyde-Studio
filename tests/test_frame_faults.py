@@ -81,8 +81,10 @@ def main() -> None:
     beside = np.zeros((200, 20, 20), np.float32)
     beside[80:100, 8, 8], beside[92:97, 8, 10] = 50, 45
     assert any(92 <= f.peak <= 96 and f.y == 72 and abs(f.x - 88) <= 16 for f in find(beside, 0, 8)), find(beside, 0, 8)
-    # Faults of 13 and 30 frames, inside and at the start of a shot, short shots included.
-    for length, first, last in ((200, 100, 129), (200, 0, 12), (32, 9, 21), (32, 0, 12)):
+    # Faults of 13 to 30 frames, inside a shot and at its start and end, short shots included. My Family Has Never Played
+    # lost a head for 23 frames, up to one frame before the end of the film.
+    for length, first, last in ((200, 100, 129), (200, 0, 12), (200, 0, 29), (200, 176, 198), (200, 170, 199), (32, 9, 21),
+                                (32, 0, 12)):
         shot = np.zeros((length, 20, 20), np.float32)
         shot[first:last + 1, 5, 5] = 42
         assert {(f.first, f.last) for f in find(shot, 0, 8)} == {(first, last)}, (length, first, last)

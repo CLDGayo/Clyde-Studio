@@ -40,7 +40,7 @@ def check(root):
     words = root / "words.json"
     words.write_text(json.dumps([{"word": "Ocean", "start": 0}, {"word": "undertow", "start": .28}]))
     matrix = []
-    for delivery, width, height in [("9:16", 1080, 1920), ("1:1", 1080, 1080),
+    for delivery, width, height in [("9:16", 1080, 1920), ("16:9", 1920, 1080), ("1:1", 1080, 1080),
                                     ("3:4", 1080, 1440), ("native", 720, 960)]:
         for fps in (24, 60):
             preset = settings(delivery, fps)

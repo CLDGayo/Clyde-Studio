@@ -1,0 +1,91 @@
+# Long form
+
+Only for a run whose Step 1 answer is long form. The user's standing choices still apply: Three.js builds, animates and fixes; Blender only finishes and renders; Clyde leads; music by taste; title and tags only; no live preview. A supplied source is [followed as given](story-and-voice.md#follow-what-the-user-gives-you) and may keep more of its own length.
+
+A long film is made as Short-sized chapters and joined without re-encoding. A failure or a fix then costs one chapter, not the film.
+
+## Settings
+
+| Setting | Long form |
+|---|---|
+| Length | 5 minutes unless the user names another. Never pad. Over 15 minutes needs a phone-verified YouTube account |
+| Picture | `16:9`, 1920 × 1080, 24 fps, 8 samples, `photoreal`. Write `delivery` and `resolution` in every plan |
+| Chapters | 60–90 s each, except that a heavy chapter (crowds, water, lava) stays at 50 s, because wide pictures took 15–18% longer to render than upright ones |
+| Words | 140–150 a minute including pauses: about 700–750 for 5 minutes, 1,120–1,200 for 8. Keep Clyde's normal reading speed, about 182–190, and add about 14 s of pauses a minute before timing the words |
+| Cuts | 6–14 a minute, slower in calm scenes, faster in comedy and action |
+| Camera | Moving in at least 70% of frames. Holds are fine for jokes, talk and feelings |
+| Sound | −14 LUFS. Music 16 LU under the voice as usual |
+| Captions | Current style. The user judges them in Step 9 |
+
+The pace numbers come from one 9-minute video without audience data. They are choices, so they only warn.
+
+## Story
+
+Show one chapter table with the beat table: length, place, what Clyde wants, what goes wrong, what is different afterwards, last line. Put the premise in the first sentence and the main goal by 0:30. The mission changes near the middle, a real loss comes at 65–78% and the climax at 80–87%. Then show what changed.
+
+Try three filler tests on the table and the script:
+
+- Remove a chapter. If the ending still works, cut it.
+- Chapters must connect with “so” or “but”, never “and then”.
+- Swap two chapters. If nothing breaks, raise the stakes in the later one.
+
+For a supplied source, its events, order and ending win. The tests only report.
+
+With the beat table, ask once whether Kreelux may delete a chapter's numbered pictures once a checked video has replaced them. Deleting is permanent, and getting them back means rendering again. Give the free space from `df -h`.
+
+## Folders
+
+`Film Name/` holds the script, `03_audio/` (one `music.json` and its songs), `shared/` (cast, places and the look), `qa/` and `05_output/` (each join, with the joined voice and words). Also directly in `Film Name/`, `Film Name - Chapter 1/` and so on are normal project folders. Keep the film name in each folder name, because the review library files records by folder name.
+
+**Once for the film:** story and chapter table, script, listening to the voice, the plans message, cast, places, Checkpoint 1, the rough film, the final-look film with one climax sheet, captions, sound, upload and archive. Never add an approval per chapter.
+
+**Once per chapter:** narration file and word times, five plans and receipt, take, GLB under 380 MB, finish file, Step 12 record and render. A chapter counts as its own cut with its own repair ledger. The film gets two repair rounds. Record a round in the ledger of every chapter it touches.
+
+## Steps
+
+- **2–3.** Lock the whole script, then record one file per chapter with the same voice and settings. End each chapter on a cut to a new shot inside a pause. Measure each voice with `measure_short.py --profile long`. [Join the voices](#join) and let the user listen once, straight through.
+- **Plans.** Validate every chapter's plans, show them in one message and ask for one yes that names every chapter. Save those words in each receipt. Plan the songs for the whole film. Songs never loop, so no cue is longer than its song.
+- **4–8.** Build cast and places once in `shared/`. Each chapter exports only what it uses.
+- **9.** Make each chapter's rough cut, join them, add the film's music and show one movie. Ask for timestamped comments, where it got boring, and whether the captions suit a wide film. Wait for the answer.
+- **10.** Repair and capture again only the chapters that need it.
+- **11.** Finish Chapter 1 first and reuse its materials, light and colour settings. Compare the last picture of each chapter with the first of the next. Join the previews and show the film once. Put every fix-or-ship choice in that message.
+- **12.** Save each chapter's record. Put `performance` only in the last one, for the whole film, so the film counts as one video. Change Kreelux itself only after the last chapter is rendered.
+- **13.** [Render one chapter at a time](#render-and-clean-up-each-chapter), then join and master. Judge it at full-screen size.
+- **14–15.** Unchanged, once for the film. Call it a video, not a Short.
+
+Give the 100-point score once for the film and say that it was made for Shorts.
+
+## Join
+
+Run from the film folder. Every list names the chapters in film order.
+
+```sh
+K="$HOME/.codex/skills/kreelux/scripts"
+# Step 3: voice only. Steps 9, 11 and 13: add --video, and use a new folder each time.
+uv run "$K/join_chapters.py" 05_output/join-01 --voice C1.wav C2.wav --words C1.json C2.json \
+  --sfx C1-sfx.wav C2-sfx.wav --video C1.mp4 C2.mp4
+# Steps 9 and 13. In Step 9, join each chapter's review/video.mp4, which has no captions yet.
+uv run "$K/burn_captions.py" 05_output/join-01/picture.mp4 --words 05_output/join-01/words.json \
+  --output 05_output/captioned.mp4
+uv run "$K/master_audio.py" --voice 05_output/join-01/voice.wav --words 05_output/join-01/words.json \
+  --music 03_audio/music.json --sfx 05_output/join-01/sfx.wav \
+  --video 05_output/captioned.mp4 --output 05_output/final.wav --target-lufs -14
+uv run "$K/measure_short.py" 05_output/final.mp4 --words 05_output/join-01/words.json \
+  --captions 05_output/captioned.mp4.captions.json --format 16:9 --profile long --out qa/final-measure.json
+```
+
+Leave out `--sfx` when there are none. Run `caption_faces.py` on each chapter's own rough cut, because it refuses the joined film. A `--protect` file for the film lists every chapter's boxes, numbered from the film's first frame. Record a chapter again if its reported `voice_lufs` is over 1 LU from the others. For the final-look film, give `master_audio.py` the joined `picture.mp4`.
+
+## Render and clean up each chapter
+
+1. Run `df -h`. Start only with room for this chapter's pictures (3.4 GB a minute) plus 10 GB. Otherwise stop and tell the user.
+2. Export, check the frame count, run the broken-frame check, redraw if needed, and save the record with `--preserve`.
+3. Only with the user's saved yes, list and then delete that chapter's numbered PNGs in the export folder and in any corrected copy. A corrected copy is made of links, so deleting only one of the two frees nothing.
+4. Keep every video, GLB, Blender file, sound, plan and report. Keep the small Step 11 preview pictures until the film is delivered.
+5. With the same yes, delete older capture and preview pictures only after a newer version is accepted.
+
+Without that yes, keep everything and stop when space runs short. A fault found after clean-up means rendering that chapter again. If the benchmark refuses a chapter, find the heavy shot, then lighten it or ask.
+
+## Swap the music
+
+Change a copy of `music.json` and run the `master_audio.py` command again on `captioned.mp4` with a new output name. No render is needed. The [notice rules](scene-music.md#swap-the-music-on-a-finished-video) stay the same, except that a claim does not block a long video automatically, as it does a Short over one minute. The song's owner can still choose to block it.

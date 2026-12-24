@@ -254,7 +254,8 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 for fixture in tests/test_*.py; do
   case "$fixture" in
     tests/test_production_blueprints.py|tests/test_captions.py|\
-    tests/test_measure_short.py|tests/test_master_audio.py|tests/test_scene_music.py) continue ;;
+    tests/test_measure_short.py|tests/test_master_audio.py|tests/test_scene_music.py|\
+    tests/test_frame_faults.py|tests/test_caption_faces.py|tests/test_join_chapters.py) continue ;;
   esac
   "$BLENDER" -t 2 -b --factory-startup --python-exit-code 1 --python "$fixture" || exit 1
 done
@@ -262,6 +263,9 @@ uv run --with pillow python tests/test_captions.py
 uv run --with numpy --with opencv-python-headless python tests/test_measure_short.py
 uv run --with numpy python tests/test_master_audio.py
 uv run --with numpy python tests/test_scene_music.py
+uv run --no-project --with numpy --with pillow python tests/test_frame_faults.py
+uv run --no-project --with numpy --with pillow python tests/test_caption_faces.py
+uv run --with numpy python tests/test_join_chapters.py
 python3 tests/test_production_blueprints.py
 ```
 

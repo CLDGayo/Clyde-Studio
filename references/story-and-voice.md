@@ -28,6 +28,8 @@ The table sets production targets for pacing, sound and picture. Use the same st
 
 When the user names or attaches a video, game, show or story and asks you to study it, follow it, base a story on it or make something like it, tell that story. Don't turn it into a different one. “Just follow what I say” (user, 2026-12-24). Where any other rule in the skill about the story, format, cast, places, look, critique or scoring disagrees with this section, this section wins. A loose version needs the user's own words, such as “only use its style”. It then goes through the normal Step 1 with that source as the style reference.
 
+**Start again when the user corrects the story.** If a source arrives after pitching has started, drop those pitches. When the user rejects a story or corrects what it is about, write a fresh one from their own words and carry nothing over unless they ask. On We Woke Up in Steal An Egg the old plot was patched twice and refused twice, and the fresh version was approved at once.
+
 1. **Study all of it.** Take the sources in the order the user gives. Watch a video to its end through timed frames and a transcript. Check a game or another real thing on its own pages or wiki. If you can't open something, say so and ask. Never fill the gap with a guess.
 2. **List what is in it.** Save `01_formula/source-list.md`: the premise, the goal, the events in order with times or levels, every character and creature with how it looks and acts, the places, the rules, the running jokes and the ending.
 3. **Keep it.** Use the same premise, goal, order of events, creatures, places, rules and ending. A creature keeps its real name, look and behavior. If sources disagree, the user's words win, then the video, then the real game.
@@ -121,7 +123,7 @@ Give each shot a spoken cue, camera move, action, effect and expression. A sente
 
 **Check the tone.** Use the chosen mood, or infer it and state it.
 
-- **Title.** Each of five titles fits the hook and mood. Include a searchable one naming the premise, a curiosity one pointing to a real moment and, for the reference and ocean profiles, about three words plus an emoji compressing the first line.
+- **Title.** Each of five titles fits the hook and mood. Include a searchable one naming the premise, a curiosity one pointing to a real moment and, for the reference and ocean profiles, about three words plus an emoji compressing the first line. If a title or the script names a real game or brand, read its owner's rules for fan videos before offering titles. If the page won't load, say so and try again before the title is locked. Tell the user what the rules say about names and notices.
 - **Script.** Read the opening, turning point and ending aloud for mood. The cues in `Script_tagged.md` carry it too, and its words match the clean script.
 
 Fix mismatches, then run the audit below. In the result, state the tone and how titles, script and cues support it in one sentence. Link the clean script and `Script_tagged.md` separately with the shot breakdown and titles, verify the links, then ask what to change before recording.
@@ -152,9 +154,9 @@ For a new script, match the **PASS** to the approved clean narration before Step
 
 **Voice targets.** Clyde sounds child-like and lively. Emphasis comes from pitch, not loudness. The voice is dry, mono and centered, and stays within about ±1.5 dB across 5 s windows.
 
-**Generate and pitch the narrator.** Generate with ElevenLabs v3; keep the dry original. After assembling retakes, raise the narration’s pitch, starting at **+3 semitones** with tempo preserved, into a review WAV such as `take-02-pitch.wav`. Adjust by ear from the dry original so consonants stay clear. Use a supplied take as is unless asked.
+**Generate and pitch the narrator.** Generate with ElevenLabs v3; keep the dry original. After assembling retakes, raise the narration’s pitch, starting at **+3 semitones** with tempo preserved, into a review WAV such as `take-02-pitch.wav`. Adjust by ear from the dry original so consonants stay clear. Send the natural pitch of the same take beside the raised one and lock the one the user picks. The last three locked voices were all at the natural pitch. Use a supplied take as is unless asked.
 
-**Review and align.** Check that the pitched edit keeps the duration, pauses and final syllable. Share it, labeling takes by filename and duration. Record the selected take’s filename, duration and SHA-256 with the timing file. Align that exact recording with the clean script using the [word aligner](../scripts/align_words.py). Re-align after edits; check coverage, flagged substitutions, and the first and last cues by ear.
+**Review and align.** Check that the pitched edit keeps the duration, pauses and final syllable. Share it, labeling takes by filename and duration. Record the selected take’s filename, duration and SHA-256 with the timing file. Align that exact recording with the clean script using the [word aligner](../scripts/align_words.py). If you added silences, align the recording from before they went in, move the times by the known edits and check that no word falls inside an added silence. Aligning the padded file stretched 24 words into the gaps. Re-align after any other edit; check coverage, flagged substitutions, and the first and last cues by ear.
 
 ```sh
 uv run "$HOME/.codex/skills/kreelux/scripts/align_words.py" "03_audio/take-02-pitch.wav" \
@@ -170,7 +172,7 @@ uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" \
   --words "03_audio/take-02-words.json" --profile reference --out "03_audio/take-02-voice.json"
 ```
 
-Fix a failure with a retake or trim, then align and measure again. An episode on the fast-cut or ocean profile passes `--profile fast-cut` or `--profile ocean`. In-flight episodes use their approved profile or `--profile none`.
+If the read is only too fast, set the story pauses and slow the rest evenly at the same pitch before paying for a retake, but ask first if the user supplied the take. One slowed 17% passed and was the one the user chose. Fix any other failure with a retake or trim. Then align it (added silences as above), measure and share the new file. If the user wants the slower or fuller take, show the exact numbers and ask now whether to accept them, because after animation the voice can't change. Log the accepted check names and values. My Family Has Never Played was only asked after its final render. An episode on the fast-cut or ocean profile passes `--profile fast-cut` or `--profile ocean`. In-flight episodes use their approved profile or `--profile none`.
 
 ### Measure story timing
 

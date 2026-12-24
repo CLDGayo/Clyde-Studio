@@ -2,7 +2,7 @@
 name: kreelux
 metadata:
   version: "1.2"
-description: Use for Kreelux asset discovery through Roblox Studio MCP and R6 poses, actions, transitions and talking faces in Three.js. Use when developing original SensBlox-inspired story ideas and scripts or creating, resuming or reviewing a Roblox story Short with Kreelux, including its 100-point editorial retention scorecard. Use Three.js for modeling, sets, props, cameras, animation, previews and all repairs. Use Blender for photorealistic finishing and rendering.
+description: Use for Kreelux asset discovery through Roblox Studio MCP and R6 poses, actions, transitions and talking faces in Three.js. Use when developing original SensBlox-inspired story ideas and scripts or creating, resuming or reviewing a Roblox story Short or long-form video with Kreelux, including its 100-point editorial retention scorecard. Use Three.js for modeling, sets, props, cameras, animation, previews and all repairs. Use Blender for photorealistic finishing and rendering.
 ---
 
 # Kreelux 1.2
@@ -18,6 +18,8 @@ Open each step with its number, what you will do, and what the user receives. Re
 **Retention review.** Apply the [SensBlox timing findings](references/story-and-voice.md#retention-guidance) and [100-point retention scorecard](references/retention-scorecard.md) to new work. Use the Step 2 script review and Step 11 playback, then the existing production record. Scores are advisory editorial judgments. Never report a score as audience retention, withhold a preview for scoring or start an extra repair cycle. For a score-only request, assess the specified version and stop.
 
 **Reference fidelity.** For a reference match, alternate format or production comparison, use [production fidelity](references/production-fidelity.md). Track demonstrated production checks separately from the editorial score. Preserve the 9:16 and 24 fps default. For explicit 1:1, 3:4 or native delivery, lock the named preset and cadence during the existing planning session. Author each format in 3D.
+
+**Long form.** When Step 1 records long form, read [long form](references/long-form.md) before every step. Where another page disagrees, for example on length, shape, pace, word rate, loudness, per-video limits or phone-only checks, the long-form page wins. A run with no recorded choice is a Short. Never load it for a Short.
 
 **Recreating a supplied film.** Treat “1:1 recreation” or “exact copy” as a request for the same shots, action, timing and sound. Keep its native frame shape unless the user separately asks for a different layout. Follow the [full comparison procedure](references/production-fidelity.md#full-film-reconstruction). Show the complete result beside the supplied movie and state any differences. Keep fidelity tests, original episodes and source audio clearly identified.
 
@@ -52,6 +54,8 @@ Open each step with its number, what you will do, and what the user receives. Re
 **Outdoor depth.** Plan and build [five layers from foreground to horizon](references/world-backgrounds.md#five-layers-of-depth) for every outdoor setting, including views through openings. Keep distant geography readable wherever the view opens. No planned camera move may expose the edge of the constructed world. [Check each full camera path](references/world-backgrounds.md#check-the-entire-camera-path) at Checkpoint 1 and again in final playback.
 
 **Startup and resume.** Before production work, [search earlier lessons with Graphify](references/production-review.md#search-prior-lessons-with-graphify). From the skill folder run `python3 scripts/review_graph.py query`, adding the relevant action, reused asset or failure code as search terms when known. Check recurring and high-severity risks first. Read only the matching evidence. After Step 3, search newly identified risks and carry the relevant checks into the existing plans for Steps 4–8.
+
+**Long runs.** Before starting from a goal, compare each finish condition with the evidence already saved, and ask at once about any that already fails. Never end a turn mid-step in silence: say whether work is running, finished or stopped, and what restarts it. Keep the next action in `qa/review_log.md`.
 
 **One Codex Plan Mode session after Step 3.** Once the approved narration and word timings are locked, [enter Plan Mode](references/production-blueprints.md#one-planning-session) before drafting the five plans together. If a manual switch is needed, ask then. Obtain one approval for the complete bundle. Return to Default (execution) mode before Step 4.
 
@@ -116,9 +120,28 @@ In Codex, use these approved targets at each step, phase change, direct jump or 
 
 Read [reference settings](references/story-and-voice.md#reference-channel-and-settings), [study the stories](references/story-and-voice.md#study-the-stories), [choose a story format](references/story-formats.md) and [critique each premise](references/story-and-voice.md#critique-each-premise). Use the saved studies first. Reuse that comparison for the batch.
 
-**Something to follow comes first.** If the user gave a video, game, show or story to study, follow or make something like, skip the format question, the SensBlox comparison and rival pitches. [Follow it as given](references/story-and-voice.md#follow-what-the-user-gives-you) and show the match table with the beat table for approval.
+**First ask what video this is.** Ask before anything else, including when the user gave something to follow (user, 2026-12-24). Skip it if the user already said: “Short” or a length up to 3 minutes is short form, “long” or a longer length is long form. Ask once per batch, record the answer and reuse it on resume. An episode already in production keeps its format and is never asked.
 
-**Otherwise ask for the story format first.** For a new story, supplied premise or batch, open Step 1 with the question below and wait for the answer before generating hooks, pitches, outlines or critiques. If the user already chose a format, requested a mix or asked you to choose for this run, use that direction without asking again. Keep a recorded choice on resume.
+> **Step 1 — What video is this? Short form or long form?**
+>
+> - **Short form.** Upright, about 2:20, made the way we do now.
+> - **Long form.** Wide, told in chapters. It will be 5 minutes unless you pick another length:
+>
+> | Length | Whole job | Final rendering | Free space needed |
+> |---|---|---|---|
+> | 5 minutes (best for a first one) | about 2 to 6 days | about 3 to 9 hours | about 18 to 24 GB |
+> | 8 minutes | about 3 to 9 days | about 5 to 15 hours | about 21 to 29 GB |
+> | 10 minutes | about 3 to 11 days | about 6 to 18 hours | about 23 to 32 GB |
+>
+> Your Mac has [free space] free now. The numbers are estimates from finished Shorts. The space assumes you let me delete each chapter's loose pictures once its video is checked. Keeping them all takes about 47 to 57 GB for 5 minutes.
+>
+> Reply “Short”, or “Long” with a length if you want a different one.
+
+Fill in the free space from `df -h`. If the user already chose long form, show the table and free space once without asking. Update the estimates when a finished long film gives better ones. Short form continues below unchanged. Long form reads [long form](references/long-form.md), then continues below.
+
+**Something to follow comes first.** If the user gave a video, game, show or story to study, follow or make something like, skip the story-format question, the SensBlox comparison and rival pitches. [Follow it as given](references/story-and-voice.md#follow-what-the-user-gives-you) and show the match table with the beat table for approval.
+
+**Otherwise ask for the story format too.** For a new story, supplied premise or batch, ask the question below, in the same message as the Short or long question if that is still open (“Short, 3” answers both), and wait for the answer before generating hooks, pitches, outlines or critiques. If the user already chose a format, requested a mix or asked you to choose for this run, use that direction without asking again. Keep a recorded choice on resume.
 
 > **Step 1 — Which story format would you like me to create?**
 >
@@ -135,7 +158,7 @@ Apply the [format choice](references/story-formats.md#choose-the-format) to the 
 
 **Show a short critique alongside each pitch before selection.** Name its strongest moment, its biggest storytelling risk and one concrete improvement. Recommend the strongest idea in a batch and explain why. For a supplied premise, critique it directly and preserve the user's choice.
 
-For the chosen idea, record the format and its promise in the existing beat table. Show the first visible consequence, what Clyde cares about, the question, the early clue, what changes its meaning, the time for Clyde to act and the changed last image. Show how the beat table addresses the main critique. Confirm the beat table, premise and settings together before scripting. Keep the reference long-take default unless the user names fast-cut or ocean.
+For the chosen idea, record the format and its promise in the existing beat table. Show the first visible consequence, what Clyde cares about, the question, the early clue, what changes its meaning, the time for Clyde to act and the changed last image. Show how the beat table addresses the main critique. Confirm the beat table, premise and settings together before scripting, with one line on the season, any holiday and the outfits. A later change of theme reworks every plan. Keep the reference long-take default unless the user names fast-cut or ocean.
 
 ### Step 2 — Write and Audit the Script
 
@@ -151,7 +174,7 @@ Read [Story and voice](references/story-and-voice.md#voice-and-alignment). **Bef
 
 > Which voice should I use? You can attach audio, name a take, or describe the performance. I’ll let you review the final take before I align its words.
 
-Pitch up a new ElevenLabs narration from the dry original at the same pace; get the take approved. Align the exact approved audio to the script, check it with `measure_short.py --words`, and lock its duration and timestamps. Reuse those times for the [pace check](references/story-and-voice.md#measure-story-timing).
+Pitch up a new ElevenLabs narration from the dry original at the same pace, offer the natural pitch beside it and get the take approved. Align the exact approved audio to the script, check it with `measure_short.py --words`, and lock its duration and timestamps. Reuse those times for the [pace check](references/story-and-voice.md#measure-story-timing).
 
 **After Step 3 — Integrated production planning for Steps 4–8.** Follow the [single planning session and approval procedure](references/production-blueprints.md#one-planning-session) before starting production. Turn the locked script, cue inventory, approved take and aligned words into one visual sequence across five linked plans. Trace each cause, visible action, reaction and payoff. Use the existing cue rows to plan the critical dimensions, visible outlines, fixed camera landmarks and any moving water edge before surface detail. Include the [editable Three.js models, motion and camera bindings](references/three-animation.md#plan-and-measure-once) in these same five plans. For physical actions, link each support, grip, weight transfer and camera sightline across the five plans. [Search for missing assets](references/creator-store.md) once across the five plans and record eligible reuse, adaptation or original construction. Decide the [scene music](references/scene-music.md) in plan 07. Resolve contradictions, identify reusable work and run `validate_continuity.py` before sharing five clickable links and a short summary that names each song, why it won and its download. Include the closest planned view and the construction and material choices for each visible asset family. Keep the reviewed digest. Record and verify the receipt for the explicitly approved bundle before Step 4. Measure rig limits, coordinates and framing in Steps 5–7.
 

@@ -14,7 +14,7 @@ import numpy as np
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from measure_short import detect_cuts, grade, measure, narration_metrics  # noqa: E402
+from measure_short import camera_moving, detect_cuts, grade, measure, narration_metrics  # noqa: E402
 
 # Detector: a hard jump and a soft local peak; anything inside the opening 0.15 s is the first frame.
 frames = [[i, i / 30, 0.01] for i in range(120)]
@@ -109,6 +109,12 @@ with TemporaryDirectory() as tmp:
     m = measure(push, profile="none")["metrics"]
     assert m["identical_pairs"] == 2 and m["cuts"] == 0 and m["camera_moving_fraction"] >= 0.9, m
     assert len(m["pop_frames"]) == 1 and 150 <= m["pop_frames"][0] <= 153, m["pop_frames"]
+    # The same slow pan, as a share of the picture's short side, reads as moving on a tall and on a wide film.
+    texture = cv2.GaussianBlur(np.random.default_rng(3).integers(0, 255, (640, 640), np.uint8), (0, 0), 3)
+    for w, h in ((270, 480), (480, 270)):
+        shift = 0.035 * 270 / 24  # pixels a frame, just over the 0.03 threshold
+        pair = [cv2.warpAffine(texture, np.float32([[1, 0, -x], [0, 1, 0]]), (w, h)) for x in (20, 20 + shift)]
+        assert camera_moving(*pair, np.full((h, w), 255, np.uint8), 24), (w, h)
     # CLI: exits 1 on a fail and writes the report; words alone measure only the narration.
     out = tmp / "report.json"
     cli = subprocess.run([sys.executable, str(SCRIPTS / "measure_short.py"), str(video), "--out", str(out)],

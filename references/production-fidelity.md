@@ -9,6 +9,7 @@ The default stays 1080 × 1920 at 24 fps. The Ocean pacing profile does not impl
 | Name | Master | Quarter preview |
 |---|---|---|
 | 9:16 | 1080 × 1920 | 270 × 480 |
+| 16:9 ([long form](long-form.md)) | 1920 × 1080 | 480 × 270 |
 | 1:1 | 1080 × 1080 | 270 × 270 |
 | 3:4 | 1080 × 1440 | 270 × 360 |
 | native | 720 × 960 | 180 × 240 |

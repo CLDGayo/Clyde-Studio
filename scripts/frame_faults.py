@@ -28,11 +28,11 @@ from PIL import Image, ImageDraw
 
 BLOCKS = 34  # blocks across a frame. A tile is 2 x 2 blocks, and tiles overlap, so a small face never falls between them.
 # The mean colour of a tile hides grain: the preview has 2 samples, the export 8.
-AROUND = 30  # frames on each side that show how much a place usually differs
+AROUND = 30  # frames on each side that show how much a place usually differs. The window slides inward at a shot's ends.
 USUAL = 40  # the percentile of those frames that counts as usual
-# Colour levels (0-255) above that. The five known faults, all from Dad Dives Into Lava, measured 42 or more.
+# Colour levels (0-255) above that. The five known faults in Dad Dives Into Lava measured 42 or more.
 # ponytail: a fault on over half the frames within AROUND (36 frames, or 60% of a short shot) looks usual and is missed.
-# The longest seen had 13.
+# The longest seen had 23, in My Family Has Never Played.
 JUMP = 25.0
 GAP = 2  # a fault may dip under JUMP for a frame
 REACH = 5  # tiles on each side that one close-up shows
@@ -55,7 +55,7 @@ def frame_path(folder: Path, frame: int) -> Path:
 
 
 def block_size(size: tuple[int, int]) -> int:
-    return max(1, round(size[0] / BLOCKS))
+    return max(1, round(min(size) / BLOCKS))
 
 
 def tiles(path: Path, size: tuple[int, int]) -> np.ndarray:
@@ -88,7 +88,9 @@ def find(difference: np.ndarray, start: int, block: int) -> list[Fault]:
     starts beside it a moment later, such as a broken face next to a passing rope, gets its own."""
     rest = np.empty_like(difference)
     for i, now in enumerate(difference):
-        around = difference[max(0, i - AROUND):i + AROUND + 1]
+        # As many frames at the ends of a shot as inside it, or a long fault there would look usual.
+        left = max(0, min(i - AROUND, len(difference) - 2 * AROUND - 1))
+        around = difference[left:left + 2 * AROUND + 1]
         middle = (len(around) - 1) * USUAL // 100
         rest[i] = now - np.partition(around, middle, axis=0)[middle]
     jumps, faults = rest.copy(), []

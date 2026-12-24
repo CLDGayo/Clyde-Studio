@@ -6,7 +6,7 @@
 
     uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" final.mp4 \
       [--words 03_audio/take-words.json] [--captions final.mp4.captions.json] \
-      [--profile reference|fast-cut|ocean|none] [--format 9:16|1:1|3:4|native] [--fps 24|60] [--out report.json]
+      [--profile reference|fast-cut|ocean|long|none] [--format 9:16|16:9|1:1|3:4|native] [--fps 24|60] [--out report.json]
 
 Without VIDEO it measures only the narration in --words (the Step 3 voice check).
 Picture: format, identical frames, cuts (ffmpeg scene scores or masked luma with protected captions), shot lengths, cuts on
@@ -106,6 +106,21 @@ PROFILES = {
         ("longest_pause", "longest_pause_s", None, 1.5, "fail"),
         ("captions", "caption_coverage", 0.97, None, "warn"),
     ],
+    "long": [  # references/long-form.md. Pace comes from one 9-minute video without audience data, so it only warns.
+        ("cuts_per_min", "cuts_per_min", 6, 14, "warn"),
+        ("camera_moving", "camera_moving_fraction", 0.7, None, "warn"),
+        ("unique_frames", "unique_fraction", 0.97, None, "fail"),
+        ("pops", "pops", None, 0, "warn"),
+        ("frozen_tails", "frozen_tails", None, 0, "warn"),
+        COLOUR,
+        ("audio", "has_audio", 1, None, "fail"),
+        ("loudness_i", "lufs_i", -14.6, -13.4, "fail"),
+        ("loudness_lra", "lra", None, 6.0, "warn"),
+        ("true_peak", "true_peak_dbtp", None, -1.05, "fail"),
+        ("wpm", "wpm", 135, 165, "warn"),
+        ("longest_pause", "longest_pause_s", None, 3.0, "warn"),
+        ("captions", "caption_coverage", 0.97, None, "warn"),
+    ],
     "none": [],
 }
 
@@ -197,9 +212,10 @@ def camera_moving(prev, cur, mask, fps):
     m, _ = cv2.estimateAffinePartial2D(g0, g1, method=cv2.RANSAC, ransacReprojThreshold=1.5)
     if m is None:
         return False
-    pan = float(np.hypot(m[0, 2] / w, m[1, 2] / h)) * fps
+    short = min(w, h)  # the width on every upright format
+    pan = float(np.hypot(m[0, 2] / short, m[1, 2] / h)) * fps
     zoom = abs(float(np.hypot(m[0, 0], m[1, 0])) - 1.0) * fps
-    flow = float(np.median(np.linalg.norm(g1 - g0, axis=1))) / w * fps
+    flow = float(np.median(np.linalg.norm(g1 - g0, axis=1))) / short * fps
     return pan > 0.02 or zoom > 0.01 or flow > 0.03
 
 

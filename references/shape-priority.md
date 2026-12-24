@@ -9,7 +9,7 @@ During the single planning session after Step 3, tag the existing rows for impor
 | Order | Establish in Three.js | What to check before adding optional detail |
 |---|---|---|
 | 1 | Main volumes, set scale, prop dimensions, support surfaces, distant land | World lengths between evaluated markers. A projected size cannot establish physical scale. |
-| 2 | Dressed silhouette, gesture, contact and negative space | Pose and outfit from the planned view. Keep face, gripping hand and critical prop readable. Check the real occluders. |
+| 2 | Dressed silhouette, gesture, contact and negative space | Pose and outfit from the planned view. Keep face, gripping hand and critical prop readable. Check the real occluders. If a big prop covers a face or a chaser, give them [their own lane beside it](production-blueprints.md#07_lighting_camera_fx_planmd), because a higher camera shows only the tops of heads. |
 | 3 | Eye position, lens, horizon, subject size and camera path | Separate subject position from static landmarks. A misplaced actor with correct landmarks calls for staging work. Preserve the framing of other actors. |
 | 4 | Water shape where applicable | Place the shoreline or ice boundary, wave face, crest and contact timing before adding spray. Compare multiple columns and neighboring frames with the camera fixed. |
 | 5 | Required materials, light and secondary detail | Add textures, crowd variation, small props, foam and atmosphere. Compare the same shot again. Preserve the stronger underlying geometry and staging wherever the added detail degrades them. |

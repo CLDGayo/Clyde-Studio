@@ -65,7 +65,7 @@ The first test recomputes the motion and transition screens and compares the act
 
 An R6 arm turns about the middle of its top edge, so an arm raised or spread beyond about 45 degrees leaves daylight at the shoulder. Slide it toward the body until it touches, then check the pose from its shot camera. The motion audit does not see this gap (We Woke Up in Steal An Egg, T04 and T05).
 
-For a thrown prop, look at every second frame from the shot camera. Checking only the throw and the catch misses a path that crosses a face (same episode, T12).
+For a prop that is thrown, carried or handed over, look at every second frame from the shot camera. Checking only the throw and the catch misses a path that crosses a face (same episode, T12).
 
 ## Keep several heads on one body apart
 

@@ -17,7 +17,7 @@ Do this after Step 3, before opening the library.
 
 ## Choose the songs
 
-In the user's signed-in Chrome open YouTube Studio > Audio library > Music. Set "No attribution required" and "Instrumentals only", and sort by Popular because the user asked for popular songs. Search past the first page when a less-known song says more, and tell the user. Choose only songs you found there with those terms. Say "popular in YouTube's library". It has no trending list.
+In the user's signed-in Chrome open YouTube Studio > Audio library > Music. If that page has no Popular sort or Instrumentals filter, it is the old one: use Creator Music in the same Studio, which has both. Never tell the user a control is missing before checking both pages. Set "No attribution required" and "Instrumentals only", and sort by Popular because the user asked for popular songs. Search past the first page when a less-known song says more, and tell the user. Choose only songs you found there with those terms. Say "popular in YouTube's library". It has no trending list.
 
 For each song compare three different ideas, such as pride, longing and everyday calm, not three similar tunes. Then test your favourite:
 
@@ -33,7 +33,7 @@ For each song compare three different ideas, such as pride, longing and everyday
 
 You cannot hear. Start each song's `basis` with what backs the feeling, not the genre: `heard by the user` and their words, `published` and a link about this recording, `measured`, or `guess`. A title, artist or memory is a guess. Loudness, density and brightness cannot show hope, loneliness or warmth.
 
-Write in `expect` what the song's shape should do, for example "starts bare and fills out in the second half". Check it after the download. If it is wrong, use the runner-up.
+Write in `expect` what the song's shape should do, for example "starts bare and fills out in the second half". Check it after the download. If it is wrong, use the runner-up. The measurements cannot hear a singer, so also run speech recognition (faster-whisper) on every downloaded song and use the runner-up if it finds sung words. One approved lullaby was sung from start to finish.
 
 ## Write the plan and ask once
 
@@ -102,7 +102,7 @@ Put the printed scenes in plan 07 with each song's reason and rivals. In the sin
 
 ## Build it at the start of Step 4
 
-Download only the approved files into `03_audio/music/`, measure them, check each `expect`, then add the `hit` times and mix:
+Download only the approved files into `03_audio/music/`, measure them, check each `expect`, [listen for a singer](#say-what-you-know), then add the `hit` times and mix:
 
 ```sh
 K="$HOME/.codex/skills/kreelux/scripts"
@@ -111,7 +111,7 @@ uv run "$K/master_audio.py" --voice 03_audio/take.wav --words 03_audio/take-word
   --music 03_audio/music.json --output 03_audio/mix-01.wav
 ```
 
-This first mix has no effects. When the Step 8 action is final, make `03_audio/sfx.wav` and mix again for Step 9.
+This first mix has no effects. When the Step 8 action is final, make `03_audio/sfx.wav` and mix again for Step 9. Put the place sounds in `sfx.wav` too, such as crickets, wind, birds or street hum, quietly under the sparse effects. In a silent cue keep only what `hear` names. `--music` replaces any old bed, so nothing else carries them.
 
 Put a song's own stop, swell or drop on the word or action that earns it. Change songs in a silence, under an action sound or at the end of a sentence. After the final word lift the last cue about 6 dB, then cut hard. Skip the lift in the ocean profile or when the story ends quietly.
 
