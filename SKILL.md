@@ -133,7 +133,7 @@ Read [reference settings](references/story-and-voice.md#reference-channel-and-se
 > | 8 minutes | about 3 to 9 days | about 5 to 15 hours | about 21 to 29 GB |
 > | 10 minutes | about 3 to 11 days | about 6 to 18 hours | about 23 to 32 GB |
 >
-> Your Mac has [free space] free now. The numbers are estimates from finished Shorts. The space counts on deleting each chapter's loose pictures once its final video is checked, which you already agreed to, and older draft pictures once a newer version replaces them. Keeping the drafts until then takes about 35 to 45 GB for 5 minutes.
+> Your Mac has [free space] free now. The numbers are estimates from finished Shorts. The space counts on deleting each chapter's loose pictures once its final video is checked, and older draft pictures once a newer version replaces them. You already agreed to both. Keeping every picture takes about 47 to 57 GB for 5 minutes.
 >
 > Reply “Short”, or “Long” with a length if you want a different one.
 
