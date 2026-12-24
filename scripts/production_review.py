@@ -177,7 +177,8 @@ def preserve_review(path: Path) -> Path:
     files = list(fixed)
     for pattern in ("production-review.md", "review_log.md", "review-notes.md", "judge-findings.md",
                     "step9/review.json", "step11/review.json", "final*-measure.json"):
-        files.extend(qa.glob(pattern))
+        for logs in dict.fromkeys((qa, project / "qa")):  # Some projects keep the log in their main qa folder.
+            files.extend(logs.glob(pattern))
     folder = library / root.name
     # Publish the searchable record only after all its supporting files succeeded.
     copies = {}
