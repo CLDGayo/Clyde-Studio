@@ -75,7 +75,7 @@ const reaction = bank.get('popular/nervous', 0)
 
 Use a separate bank for each actor. Clyde, June and Grandpa use `CLYDE`, `JUNE` and `GRANDPA`. For new characters pass their own actor ID, skin `color`, and appropriate `freckles` and `glasses` flags. Check hair, brows, cheek marks, glasses and mouth placement in the actor’s actual views.
 
-In Step 8, [bake the speaker’s mouth cues](talking-faces.md) and record visible changes in the [event sidecar](#event-sidecar). The original selector still supports 0 for the original expression, 1 for small and 2 for wide. Some originals have open mouths. Use the talking bank’s closed shape for pauses. Restore the actor’s resting face between reactions. Check the exported player before, on and after each change, including adjacent cuts and the return to rest. Preserve the same frames and textures through Step 11.
+In Step 8, [bake the speaker’s mouth cues](talking-faces.md) and record visible changes in the [event sidecar](#event-sidecar). The original selector still supports 0 for the original expression, 1 for small and 2 for wide. Some originals have open mouths. Use the talking bank’s closed shape for pauses. Restore the actor’s resting face between reactions. Set a face from the first frame in which any part of it shows, such as under a lifting visor, and compare the first frame of every shot between the live scene and the export. Two Shorts showed the wrong face there. Check the exported player before, on and after each change, including adjacent cuts and the return to rest. Preserve the same frames and textures through Step 11.
 
 ## Checkpoint 1 in Three.js
 
@@ -85,7 +85,7 @@ Use the actual episode range and named `PerspectiveCamera` paths. Animate positi
 
 Run the [full camera path check](world-backgrounds.md#check-the-entire-camera-path) on the exported camera animation in the existing design player. Use **Shot camera**. Add the most revealing frames to `marks` for the same review. The saved views cover shot starts and marks. Play the intervening motion too. Keep the far plane beyond the most distant intended geometry throughout each move, including any sky shell, while preserving near detail and depth precision. Check the exported result for missing instances or sudden changes in detail. Export portable geometry for the visible horizon. The player's flat background cannot stand in for distant scenery. For nonportable sky or atmosphere also inspect the matching authored WebGL view.
 
-Show the wide environment, asset crops, signs and three cast angles under the intended lighting. Preserve the passing source, views and hashes. Reuse matching Step 5–6 evidence only if the geometry, view and light still match. Resolve failed checks before Step 8. No Blender stills or new planning session.
+Show the wide environment, asset crops, signs and three cast angles under the intended lighting. Show the film’s first frame too, and say what the audience sees first. Dad Dives Into Lava opened on a close-up, and the opening was rebuilt after the full movie because the user expected the whole volcano. Preserve the passing source, views and hashes. Reuse matching Step 5–6 evidence only if the geometry, view and light still match. Resolve failed checks before Step 8. No Blender stills or new planning session.
 
 ## Animate the whole cut
 
@@ -178,6 +178,10 @@ A matching import proves the motion was carried over, not that it looks good. Ke
 - Set the sun's `angle` to 0. The renderer turns shadow jitter off, so an angle softens nothing, and EEVEE can lose part of a shadow (My Family Has Never Played, 2026-12-24). A shadow that blinks the same way in every render is this fault, and a redraw does not cure it.
 - Set specular to 0 on every drawn face, or an eye turns grey in strong light. Let a flame or bulb mesh round its own lamp cast no shadow.
 - Keep floors, each outer wall and hidden backings as separate meshes. One open shell can make the camera check read a hall as solid.
+- Keep every haze, fog and glow sheet behind the whole body, far arm included, wherever a character is the subject. In Blender a sheet in front turns silver and dark glass pink (Dad Dives Into Lava, 2026-12-22).
+- Match very bright surfaces such as lava to the approved Three.js picture. AgX fades strong orange toward pink or white.
+- Texture relief is measured in metres. Scale it down with anything shown as a miniature.
+- A thin bright line on a face is sun slipping between two parts of the set. Ray cast from the face toward the sun, turn the sun a few degrees for that whole shot, and test the new angle over every frame of it.
 
 Stage refuses a GLB mesh that has points but no triangle: Blender 5.2 crashes on it. Leave the named scrap out of the Three.js export.
 

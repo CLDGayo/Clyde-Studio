@@ -31,5 +31,5 @@ Alternatively load the selected `assets/hair/<id>.glb` and fit its first scene c
 
 ## Check in the existing reviews
 
-- **Step 5.** Verify front, three-quarter and rear views. Check eyebrows, eyes, mouth, glasses, hats, collars and shoulders through the planned head turns. Measure new dressed bounds and hulls. The stock Clyde hull describes his own hair.
+- **Step 5.** Verify front, three-quarter and rear views. Check eyebrows, eyes, mouth, glasses, hats, collars and shoulders through the planned head turns. Under a helmet or hat that comes off, measure the hair against the lining. If it clears, keep it on throughout, because switching it on as the hat lifts shows as a pop. Measure new dressed bounds and hulls. The stock Clyde hull describes his own hair.
 - **Steps 8–11.** Keep one hair instance under the pivot when baking [speech](talking-faces.md). Check the actual poses and camera paths, including raised arms, leans and cuts, within the normal full-cut workflow. These are rigid styles. Author any needed secondary movement in Three.js. Preserve it through the existing handoff.

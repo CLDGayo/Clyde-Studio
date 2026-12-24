@@ -27,7 +27,7 @@ const fitting = attachOutfit(rig.nodes, clothes)
 
 Use distinct actor IDs. Omit color to keep the preset. Each group moves with its own `torso`, `armL`, `armR`, `legL` or `legR` pivot. For a standalone preview, load the corresponding `assets/outfits/<id>.glb` with its neutral pivots. Keep vertex colors through export and finishing.
 
-At the existing cast review, check hair against the collar, underarms, sleeve ends, hands, hip seams and soles in the actual action. Recompute dressed bounds and movement limits. Check the full performance in the normal review and keep all repairs in Three.js.
+At the existing cast review, check hair against the collar, underarms, sleeve ends, hands, hip seams and soles in the actual action. Lift each leg to its largest planned swing: a gap under the belt shows only there. Recompute dressed bounds and movement limits. Check the full performance in the normal review and keep all repairs in Three.js.
 
 ## Roblox Studio collection
 
