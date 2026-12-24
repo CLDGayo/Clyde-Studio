@@ -31,7 +31,9 @@ Try three filler tests on the table and the script:
 
 For a supplied source, its events, order and ending win. The tests only report.
 
-With the beat table, ask once whether Kreelux may delete a chapter's numbered pictures once a checked video has replaced them. Deleting is permanent, and getting them back means rendering again. Give the free space from `df -h`.
+The user gave a standing yes on 24 December 2026, for long form only: once a chapter's final video is finished and checked, delete that chapter's loose pictures. Don't ask again. Deleting is permanent, and getting them back means rendering again.
+
+That yes does not cover draft pictures before the final video is checked. With the beat table, give the free space from `df -h` and ask once whether older drafts may also go as soon as a newer version is accepted. Without that second yes, a 5-minute film needs about 35 to 45 GB.
 
 ## Folders
 
@@ -80,11 +82,11 @@ Leave out `--sfx` when there are none. Run `caption_faces.py` on each chapter's 
 
 1. Run `df -h`. Start only with room for this chapter's pictures (3.4 GB a minute) plus 10 GB. Otherwise stop and tell the user.
 2. Export, check the frame count, run the broken-frame check, redraw if needed, and save the record with `--preserve`.
-3. Only with the user's saved yes, list and then delete that chapter's numbered PNGs in the export folder and in any corrected copy. A corrected copy is made of links, so deleting only one of the two frees nothing.
+3. Only when every check in step 2 passed, list and then delete that chapter's numbered PNGs in the export folder and in any corrected copy, and its older capture and preview pictures. The [standing yes](#story) covers this. A corrected copy is made of links, so deleting only one of the two frees nothing.
 4. Keep every video, GLB, Blender file, sound, plan and report. Keep the small Step 11 preview pictures until the film is delivered.
-5. With the same yes, delete older capture and preview pictures only after a newer version is accepted.
+5. Before that point, delete older capture and preview pictures only with the user's second yes, and only after a newer version is accepted.
 
-Without that yes, keep everything and stop when space runs short. A fault found after clean-up means rendering that chapter again. If the benchmark refuses a chapter, find the heavy shot, then lighten it or ask.
+If a check fails, delete nothing. Stop and tell the user when space runs short. A fault found after clean-up means rendering that chapter again. If the benchmark refuses a chapter, find the heavy shot, then lighten it or ask.
 
 ## Swap the music
 
