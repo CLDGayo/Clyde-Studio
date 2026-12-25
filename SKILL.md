@@ -33,6 +33,8 @@ Open each step with its number, what you will do, and what the user receives. Re
 
 **Talking faces.** For visible dialogue use the [talking face guide](references/talking-faces.md). Identify each speaker in the Steps 4–8 plan. Fit the selected expressions in Step 5 and animate eight mouth shapes against that actor’s speech in Three.js in Step 8. Keep listeners and voice-over separate. Preserve the timing and face layers through the Step 11 transfer.
 
+**Faces (optional).** When the user asks for the new Faces, follow [its own guide](faces/README.md) for that video instead of the talking faces above. It draws living faces that talk and feel at once. The two systems stay separate, so never mix them in one video or change one to suit the other.
+
 **R6 motion library.** For R6 poses, actions, transitions and coverage tests use the [Three.js motion guide](references/r6-motion.md) and [named catalog](references/r6-catalog.md). Select motion during the existing Steps 4–8 plan, fit the dressed rig at Step 5 and animate in Step 8. Keep the full-cut review and repair limits. A library check never certifies a shot.
 
 **Search before building.** Reuse approved assets first. For every missing asset family, [search the Creator Store through Roblox Studio MCP](references/creator-store.md) before creating anything from scratch. Use `search_asset` with `scope: "creator_store"`. Keep the decision and source in the existing plan or review log. This applies to direct requests, resumes and replacements. Studio is for discovery only.
