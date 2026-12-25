@@ -2,7 +2,7 @@
 
 Blender -b FILE.blend --python-exit-code 1 --python motion_audit.py -- --out REPORT.json \
     [--start N --end N --step N --shots manifest.json --shot-ids REGEX --rigs REGEX --allow-hold START-END ...
-     --allow-glide START-END[:RIG_REGEX] ...]
+     --allow-glide START-END[:RIG_REGEX] ... --allow-snap START-END ...]
 
 Each shot is sampled once per frame and its history resets at the cut. Limits are
 per second and use the scene fps. Exits 1 when status is fail. Never saves the .blend.
@@ -412,7 +412,7 @@ def _covers(track, frame):
     return before[-1].extrapolation != "NOTHING" if before else bool(strips) and strips[0].extrapolation == "HOLD"
 
 
-def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
+def _audit_shot(shot, events, rig_re, step, th, allow, glides, snaps, out):
     frames, tracks, feet, cam, rest, rig_mw, rigs, visible = _sample(shot, rig_re, step)
     scene, sid = shot["scene"], shot["id"]
     fps = scene.render.fps / scene.render.fps_base
@@ -610,7 +610,7 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
         zoom = abs(cam["lens"][i] - cam["lens"][i - 1])
         spin[i] = _rotvec(cam["q"][i - 1], cam["q"][i]) / dt
         moving[i] = zoom > 1e-6 or (cam["pos"][i] - cam["pos"][i - 1]).length > eps or spin[i].length * dt > eps
-        if zoom / dt > th["lens_rate_mm_s"]:
+        if zoom / dt > th["lens_rate_mm_s"] and not any(lo <= frames[i] <= hi for lo, hi in snaps):
             add("CAMERA_STEP", "fail", frames[i], cname, None, zoom, th["lens_rate_mm_s"] * dt, "mm", True,
                 "lens jumps inside the shot")
     for i in range(2, n):
@@ -630,6 +630,8 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
             th["jitter_ang_accel_deg_s2"] if aim else th["jitter_accel_m_s2"], "deg/s2" if aim else "m/s2", True,
             f"{'angular ' if aim else ''}acceleration alternates sign over frames {frames[a - 1]}-{frames[b]}")
     for i in set(range(2, n)) - shaky:
+        if any(lo <= frames[i] <= hi + 1 for lo, hi in snaps):  # a dead stop shows one frame after it
+            continue
         if lin[i] > th["camera_accel_m_s2"]:
             add("CAMERA_JERK", "fail", frames[i], cname, None, lin[i], th["camera_accel_m_s2"], "m/s2", True,
                 "camera slams or lurches")
@@ -639,7 +641,7 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
     fraction = sum(moving) / (n - 1) if n > 1 else 0.0
     if fraction < th["camera_moving_fraction"]:
         add("STATIC_CAMERA", "warn", frames[0], cname, None, fraction, th["camera_moving_fraction"], "fraction", True,
-            f"camera moves in {fraction:.0%} of frames; the reference profile wants 95%")
+            f"camera moves in {fraction:.0%} of frames; the long-take profile wants 95%, a planned still shot wants none")
 
     # dead holds
     still = [i > 0 and not moving[i] and not talk[i] and not any(t["seen"][i] and t["v"][i] * dt > eps for t in tracks)
@@ -737,11 +739,12 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, out):
 # ---------------------------------------------------------------- API
 
 def audit_motion(*, scene=None, start=None, end=None, step=1, shots=None, rigs=None, thresholds=None, blend_path=None,
-                 shot_ids=None, allow_holds=(), allow_glides=()):
+                 shot_ids=None, allow_holds=(), allow_glides=(), allow_snaps=()):
     """Audit motion continuity and return the kreelux.motion_audit v1 report dict.
 
     allow_holds: (start, end) planned freezes. allow_glides: (start, end, rig regex or None) story glides from the
     approved plan (skating, ice, riding); FOOT_SLIDE is not reported there for matching rigs, FOOT_FLOAT still is.
+    allow_snaps: (start, end) crash-ins named in the approved plan; CAMERA_JERK and lens speed are not reported there, CAMERA_JITTER still is.
     """
     if blend_path and Path(blend_path).resolve() != Path(bpy.data.filepath or "-").resolve():
         bpy.ops.wm.open_mainfile(filepath=str(blend_path), load_ui=False)
@@ -753,6 +756,7 @@ def audit_motion(*, scene=None, start=None, end=None, step=1, shots=None, rigs=N
     th = {**THRESHOLDS, **(thresholds or {})}
     scene = bpy.data.scenes[scene] if isinstance(scene, str) else scene or bpy.context.scene
     allow = [(int(a), int(b)) for a, b in allow_holds]
+    snaps = [(int(a), int(b)) for a, b in allow_snaps]
     glides = [(int(a), int(b), rx if rx is None else re.compile(rx).pattern) for a, b, rx in allow_glides]
     rig_re = re.compile(rigs or ".*")
     rows, cuts = _shots(scene, start, end, shots, shot_ids)
@@ -765,7 +769,7 @@ def audit_motion(*, scene=None, start=None, end=None, step=1, shots=None, rigs=N
         for row in rows:
             if row["scene"].name not in events:
                 events[row["scene"].name] = _curve_events(row["scene"], cuts.get(row["scene"].name, set()))
-            shot_reports.append(_audit_shot(row, events[row["scene"].name], rig_re, step, th, allow, glides, findings))
+            shot_reports.append(_audit_shot(row, events[row["scene"].name], rig_re, step, th, allow, glides, snaps, findings))
     finally:  # leave every audited scene on the frame it was on
         for name, frame in current.items():
             bpy.data.scenes[name].frame_set(frame)
@@ -788,7 +792,8 @@ def audit_motion(*, scene=None, start=None, end=None, step=1, shots=None, rigs=N
             "range": [min(r["start"] for r in rows), max(r["end"] for r in rows)], "step": step, "thresholds": th,
             "shots": shot_reports, "findings": findings,
             "summary": {"fail": fail, "warn": len(findings) - fail, "by_code": by_code}, "status": "fail" if fail else "pass",
-            "allowed": {"holds": [list(w) for w in allow], "glides": [list(w) for w in glides]}}
+            "allowed": {"holds": [list(w) for w in allow], "glides": [list(w) for w in glides],
+                        "snaps": [list(w) for w in snaps]}}
 
 
 def main():
@@ -804,20 +809,23 @@ def main():
     parser.add_argument("--allow-hold", action="append", default=[], metavar="START-END")
     parser.add_argument("--allow-glide", action="append", default=[], metavar="START-END[:RIG_REGEX]",
                         help="a story glide named in the approved shot plan")
+    parser.add_argument("--allow-snap", action="append", default=[], metavar="START-END",
+                        help="a camera crash-in named in the approved shot plan")
     args = parser.parse_args(argv)
-    holds, glides = [], []
-    for text in args.allow_hold:
-        match = re.fullmatch(r"(\d+)-(\d+)", text)
-        if not match:
-            raise ValueError(f"--allow-hold {text!r} must look like START-END, for example 120-180.")
-        holds.append((int(match[1]), int(match[2])))
+    holds, glides, snaps = [], [], []
+    for flag, texts, spans in (("--allow-hold", args.allow_hold, holds), ("--allow-snap", args.allow_snap, snaps)):
+        for text in texts:
+            match = re.fullmatch(r"(\d+)-(\d+)", text)
+            if not match:
+                raise ValueError(f"{flag} {text!r} must look like START-END, for example 120-180.")
+            spans.append((int(match[1]), int(match[2])))
     for text in args.allow_glide:
         match = re.fullmatch(r"(\d+)-(\d+)(?::(.+))?", text)
         if not match:
             raise ValueError(f"--allow-glide {text!r} must look like START-END or START-END:RIG_REGEX, for example 120-180:SKATER.")
         glides.append((int(match[1]), int(match[2]), match[3]))
     report = audit_motion(start=args.start, end=args.end, step=args.step, shots=args.shots, rigs=args.rigs,
-                          shot_ids=args.shot_ids, allow_holds=holds, allow_glides=glides)
+                          shot_ids=args.shot_ids, allow_holds=holds, allow_glides=glides, allow_snaps=snaps)
     Path(args.out).write_text(json.dumps(report, indent=1))
     print("MOTION_AUDIT", report["status"], json.dumps(report["summary"]))
     if report["status"] == "fail":

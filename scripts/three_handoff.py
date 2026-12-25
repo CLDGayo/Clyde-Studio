@@ -139,6 +139,27 @@ def key_zoom(scene, take):
                 key.interpolation = "LINEAR"
 
 
+def key_focus(scene, take):
+    """Key each shot's focus rows, [frame, metres, lens opening in metres], on its camera. Run it after key_zoom:
+    the f-stop follows the real lens, so the blur matches the plan."""
+    for shot in take["shots"]:
+        rows = shot.get("focus")
+        if not rows:
+            continue
+        data = node(scene, shot["camera"]).data
+        data.dof.use_dof, data.dof.focus_object = True, None
+        # Hold to both ends of the shot, so a camera used again later cannot drift toward that shot's focus.
+        for frame, distance, opening in ([shot["start"], *rows[0][1:]], *rows, [shot["end"], *rows[-1][1:]]):
+            scene.frame_set(frame)
+            data.dof.focus_distance = distance
+            data.dof.aperture_fstop = data.lens / 1000 / opening
+            for path in ("dof.focus_distance", "dof.aperture_fstop"):
+                data.keyframe_insert(path, frame=frame)
+        for curve in fcurves(data.animation_data.action):
+            for key in curve.keyframe_points:
+                key.interpolation = "LINEAR"
+
+
 def snap_keys():
     """glTF seconds become float frames. Put every imported key on its whole frame so switches are not late."""
     for action in bpy.data.actions:
@@ -437,6 +458,7 @@ def stage_motion(path, reference, output, *, workprint):
     key_hidden(scene, take, zero)
     faces = bind_faces(scene, take, zero)
     key_zoom(scene, take)
+    key_focus(scene, take)
     output.mkdir(parents=True)
     dest = output / "transfer.blend"
     scene.frame_set(take["start"])

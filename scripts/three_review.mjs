@@ -44,7 +44,7 @@ const manifest = JSON.parse(glb.toString('utf8',20,20 + glb.readUInt32LE(12)));
 for (const item of [...manifest.buffers || [], ...manifest.images || []])
     need(item.uri == null || item.uri.startsWith('data:'), 'Embed all buffers and textures in the GLB');
 const still = design && !manifest.animations?.length;
-const animated = new Set();
+const animated = new Set(), changing = new Set();   // has movement keys; keys that really change
 if (!still) {
     need(manifest.animations?.length === 1,'Export one full timeline as a single animation clip');
     const clip = manifest.animations[0];
@@ -79,6 +79,7 @@ function refuseImportFaults(clip) {
     for (const {sampler,target} of clip.channels) {
         const {input,output,interpolation} = clip.samplers[sampler];
         const keys = interpolation!=='CUBICSPLINE' && floats(output), times = keys && floats(input);
+        if (!keys || keys.data.some((v,i)=>Math.abs(v-keys.data[i%keys.size])>1e-5)) changing.add(target.node);
         if (!keys || !times) continue;
         if (target.path==='rotation') for (let i=0;i<keys.data.length;i+=4)
             if (!(Math.abs(Math.hypot(...keys.data.subarray(i,i+4))-1)<1e-4)) { turned.push(called(target.node)); break; }
@@ -106,7 +107,7 @@ need(Array.isArray(shadowKeys) && shadowKeys.every(word) && new Set(shadowKeys).
      Number.isFinite(shadowSpan) && shadowSpan>0,'Expected unique shadowKeys and a positive shadowSpan in metres');
 const shadowNodes = new Map();
 const cameras = new Map();
-function visit(index,moving) {
+function visit(index,moving,changes) {
     const n = manifest.nodes[index];
     if (shadowKeys.includes(n.name)) {
         const light = n.extensions?.KHR_lights_punctual?.light;
@@ -116,13 +117,14 @@ function visit(index,moving) {
         shadowNodes.set(n.name,index);
     }
     moving ||= animated.has(index);
+    changes ||= changing.has(index);
     if (n.camera != null) {
         need(word(n.name) && !cameras.has(n.name), 'Use unique named camera nodes');
-        cameras.set(n.name,{index,moving});
+        cameras.set(n.name,{index,moving,changes});
     }
-    for (const child of n.children || []) visit(child,moving);
+    for (const child of n.children || []) visit(child,moving,changes);
 }
-for (const root of manifest.scenes[manifest.scene ?? 0].nodes) visit(root,false);
+for (const root of manifest.scenes[manifest.scene ?? 0].nodes) visit(root,false,false);
 for (const name of shadowKeys) need(shadowNodes.has(name),'Missing shadow key: '+name);
 let next=start;
 const ids=new Set();
@@ -131,7 +133,17 @@ const routes=shots.map(s=>{
     need(word(s.id) && !ids.has(s.id),'Supply unique shot IDs');
     ids.add(s.id);
     need(s.start===next && integer(s.end) && s.end>=s.start && s.end<=end,'Shots must be contiguous and in range');
-    need(cameras.has(s.camera) && (design || cameras.get(s.camera).moving),'Missing or unanimated camera for '+s.id);
+    need(cameras.has(s.camera),'Missing camera for '+s.id);
+    need(s.locked===undefined || typeof s.locked==='boolean','locked must be true or false for '+s.id);
+    const cam = cameras.get(s.camera);
+    need(design || (s.locked ? !cam.changes : cam.moving || cam.changes),s.locked
+        ? 'Moving camera for '+s.id+', which the plan says stands still. Drop locked or hold the camera'
+        : 'Unanimated camera for '+s.id+'. Add "locked": true if it should stand still');
+    // Focus rows: [frame, metres to the sharp point, lens opening in metres]. Blender keys them when the take is staged.
+    need(s.focus===undefined || Array.isArray(s.focus) && s.focus.length && s.focus.every((r,i)=>
+        Array.isArray(r) && r.length===3 && integer(r[0]) && r[0]>=s.start && r[0]<=s.end &&
+        (!i || r[0]>s.focus[i-1][0]) && r[1]>0 && r[2]>0 && Number.isFinite(r[1]+r[2])),
+        'Expected focus rows of [frame, metres, opening] in order inside '+s.id);
     const camera = manifest.nodes[cameras.get(s.camera).index].camera;
     need(manifest.cameras[camera]?.type==='perspective','Expected a perspective camera for '+s.id);
     const ratio = manifest.cameras[camera].perspective.aspectRatio;

@@ -13,7 +13,7 @@ A long film is made as Short-sized chapters and joined without re-encoding. A fa
 | Chapters | 60–90 s each, except that a heavy chapter (crowds, water, lava) stays at 50 s, because wide pictures took 15–18% longer to render than upright ones |
 | Words | 140–150 a minute including pauses: about 700–750 for 5 minutes, 1,120–1,200 for 8. Keep Clyde's normal reading speed, about 182–190, and add about 14 s of pauses a minute before timing the words |
 | Cuts | 6–14 a minute, slower in calm scenes, faster in comedy and action |
-| Camera | Moving in at least 70% of frames. Holds are fine for jokes, talk and feelings |
+| Camera | [Film style](film-camera.md): shot sizes, still shots, focus and light as in a Short, moving in at least 35% of frames. A film approved before 2026-12-25, or one where the user names long-take, keeps its moving camera (at least 70% of frames; the tool only warns under 35%, so read its `camera_moving` number) |
 | Sound | −14 LUFS. Music 16 LU under the voice as usual |
 | Captions | Current style. The user judges them in Step 9 |
 

@@ -14,7 +14,7 @@ import numpy as np
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from measure_short import camera_moving, detect_cuts, grade, measure, narration_metrics  # noqa: E402
+from measure_short import PROFILES, camera_moving, detect_cuts, grade, measure, narration_metrics  # noqa: E402
 
 # Detector: a hard jump and a soft local peak; anything inside the opening 0.15 s is the first frame.
 frames = [[i, i / 30, 0.01] for i in range(120)]
@@ -76,7 +76,6 @@ with TemporaryDirectory() as tmp:
     assert m["first_shot_s"] == 2.0 and ocean["hook_take"] == "warn" and ocean["long_takes"] == "pass", ocean
     assert ocean["cuts"] == "fail" and ocean["median_shot"] == "pass" and ocean["cuts_on_sentence"] == "warn", ocean
     # The reference Short's pacing (44 cuts, 2.533 s median) passes ocean and fails the long-take default.
-    from measure_short import PROFILES
     def g(p, cid, v):
         _, _, lo, hi, miss, *w = next(r for r in PROFILES[p] if r[0] == cid)
         return grade(v, lo, hi, miss, *w)
@@ -130,4 +129,6 @@ with TemporaryDirectory() as tmp:
              for p in ("ocean", "reference")}
     assert voice["ocean"] == {"wpm": "pass", "pauses": "pass", "longest_pause": "pass"}, voice
     assert voice["reference"]["wpm"] == "fail" and voice["reference"]["longest_pause"] == "fail", voice
+film = [row[0] for row in PROFILES["film"]]  # the long-take voice and sound with film cutting
+assert len(film) == len(set(film)) and {"wpm", "captions", "loudness_i", "unique_frames"} <= set(film), film
 print("measure_short tests passed")

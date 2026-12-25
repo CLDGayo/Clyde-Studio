@@ -141,13 +141,14 @@ def check_format(*, resolution=(1080, 1920), look="photoreal"):
         raise ValueError(f"Look must be one of {LOOKS}, not {look!r}")
 
 
-def configure_scene(scene, *, samples=8, shadow_key, fps=24, resolution=(1080, 1920), look="photoreal"):
+def configure_scene(scene, *, samples=8, shadow_key, fps=24, resolution=(1080, 1920), look="photoreal",
+                    motion_blur=True):
     """Apply the proved preset to the in-memory scene after entering its culling context.
 
     The defaults are the series settings (user, 2026-12-10): 9:16, 24 fps, 8 samples (2026-12-11), photoreal, PNG frames.
     Kreelux water in the view layer is ray traced in every look.
     look="reference" adds ray-traced reflections and full-resolution shadows to "fast"; look="photoreal" also adds
-    fast GI, softer shadows and a 180 degree motion blur. Depth of field belongs to the camera: camera_moves.set_focus.
+    fast GI, softer shadows and a 180 degree motion blur, which motion_blur=False leaves out (film style). Depth of field belongs to the camera: camera_moves.set_focus.
     """
     if type(samples) is not int or samples not in SAMPLES:
         raise ValueError(f"Fast EEVEE samples must be one of {SAMPLES}, not {samples!r}")
@@ -176,8 +177,8 @@ def configure_scene(scene, *, samples=8, shadow_key, fps=24, resolution=(1080, 1
     render.pixel_aspect_y = 1
     render.fps = round(fps)
     render.fps_base = render.fps / fps
-    render.use_motion_blur = photoreal
-    if photoreal:
+    render.use_motion_blur = photoreal and motion_blur
+    if render.use_motion_blur:
         render.motion_blur_shutter = 0.5
     render.use_simplify = True
     render.simplify_subdivision_render = 0

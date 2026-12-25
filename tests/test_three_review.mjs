@@ -65,7 +65,7 @@ function fixture(animated=true, fault, change=()=>{}) {
         binary = Buffer.concat([binary,Buffer.from(new Float32Array(extra).buffer)]);
         data.buffers[0].byteLength = binary.length;
     }
-    change(data);
+    change(data,binary);
     const json = JSON.stringify(data);
     const header = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4));
     const ints = (...v)=>Buffer.from(new Uint32Array(v).buffer);
@@ -89,12 +89,27 @@ try {
         [{shots:[a,{...b,start:3}]}, /contiguous/],
         [{shots:[a,{...b,camera:'Absent'}]}, /camera/i],
         [{end:9,shots:[a,{...b,end:9}]}, /duration/i],
-        [{marks:[{frame:9,label:'Past end'}]}, /mark/i]
+        [{marks:[{frame:9,label:'Past end'}]}, /mark/i],
+        [{shots:[{...a,locked:true},b]}, /stands still/],
+        [{shots:[{...a,locked:'yes'},b]}, /true or false/],
+        [{shots:[{...a,focus:[[1,2,.05],[9,2,.05]]},b]}, /focus rows/],
+        [{shots:[{...a,focus:[[1,0,.05]]},b]}, /focus rows/]
     ]) assert.match(run(edit).stderr,error);
     for (const [fault,error] of [['normal',/Not a number/],['turn',/unit length on Rig/],['lamp',/controls: Lamp/]]) {
         writeFileSync(join(root,'fault.glb'),fixture(true,fault));
         assert.match(run({glb:'fault.glb'}).stderr,error);
     }
+    // A still camera passes only when the plan says it stands still.
+    writeFileSync(join(root,'still.glb'),fixture(true,undefined,d=>{d.nodes[0].children=[1];d.scenes[0].nodes.push(2)}));
+    assert.match(run({glb:'still.glb'}).stderr,/Unanimated camera for S02/);
+    const stands = run({glb:'still.glb',shots:[a,{...b,locked:true,focus:[[4,3,.05]]}]});
+    assert.equal(stands.status,0,stands.stderr);
+    rmSync(join(root,'review.html'));
+    // A still camera written on every frame has keys that never change. It stands still too.
+    writeFileSync(join(root,'still.glb'),fixture(true,undefined,(d,bytes)=>bytes.writeFloatLE(-.75,20)));
+    const held = run({glb:'still.glb',shots:[a,b].map(s=>({...s,locked:true}))});
+    assert.equal(held.status,0,held.stderr);
+    rmSync(join(root,'review.html'));
     const known = run({glb:'fault.glb',controls:['Rig','Lamp']});
     assert.equal(known.status,0,known.stderr);
     rmSync(join(root,'review.html'));

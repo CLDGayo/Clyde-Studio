@@ -89,6 +89,8 @@ Frames at 24 fps; scale by FPS ÷ 24.
 
 ## Move the camera in every shot
 
+**Film style, the default, replaces this section's moves.** There about a third of the shots stand still, cuts may fall on actions, inserts are normal and close-ups are welcome: follow the [film camera guide](film-camera.md). The long-take, ocean and fast-cut styles use the rules below. In every style hold on to these: no cut hides a missing contact, no camera, lens or focus switch hides inside a shot, and roll and whips stay rare.
+
 The camera supplies most of the motion. Build each camera and its paths in Three.js from the Step 7 source, then sample at the locked FPS. Reuse the approved paths at import. For legacy native camera authoring only, use [camera_moves.py](../scripts/camera_moves.py). It keys location, rotation, and lens on every frame with LINEAR keys, keeps motion outside the range, turns depth of field off (call `set_focus` after the last move), and adds no shake.
 
 - **Push in by default** with `push_in(camera, f0, f1, targets)`. Use `pull_back` for scale, and `orbit`, `crane`, or `follow` to carry a long take past things as the narration names them.

@@ -10,10 +10,27 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_world_state import fixture, write_json
-from three_handoff import assemble_review, compare, stage_motion
+from three_handoff import assemble_review, compare, key_focus, stage_motion
+
+
+def check_focus():
+    """Focus and blur follow the plan, and a camera used by two shots never drifts toward the other shot's focus."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    data = bpy.data.cameras.new("Cam")
+    data.lens = 50
+    scene.collection.objects.link(bpy.data.objects.new("Cam", data))
+    key_focus(scene, {"shots": [{"camera": "Cam", "start": 1, "end": 10, "focus": [[1, 2.0, .05]]},
+                                {"camera": "Cam", "start": 11, "end": 20, "focus": [[13, 4.0, .02], [17, 6.0, .02]]},
+                                {"camera": "Cam", "start": 21, "end": 30}]})
+    for frame, distance, stop in ((1, 2, 1), (10, 2, 1), (11, 4, 2.5), (13, 4, 2.5), (15, 5, 2.5), (20, 6, 2.5)):
+        scene.frame_set(frame)
+        assert data.dof.use_dof and abs(data.dof.focus_distance - distance) < 1e-4, (frame, data.dof.focus_distance)
+        assert abs(data.dof.aperture_fstop - stop) < 1e-4, (frame, data.dof.aperture_fstop)
 
 
 def run(folder):
+    check_focus()
     test = TestCase()
     take = folder / "take.json"
     frames = folder / "frames"

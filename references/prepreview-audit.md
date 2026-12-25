@@ -54,6 +54,7 @@ blender -b shot-work.blend --python-exit-code 1 --python /path/to/kreelux/script
 ```
 
 - Shots come from `--shots` (a manifest or scaffold `shots` array) or from timeline markers bound to cameras. `--shot-ids` is a regex on shot IDs, and `--start`/`--end` clip the range. `--rigs` is a regex on armature names; it also scopes curve findings.
+- `--allow-snap START-END`, repeatable, exempts a crash-in, snap or dead stop named in the approved plan from `CAMERA_JERK` and the lens speed limit.
 - `--allow-hold START-END`, repeatable, exempts a planned freeze from `DEAD_HOLD` and `RIG_FROZEN`.
 - `--allow-glide START-END[:RIG_REGEX]`, repeatable, exempts a story glide (skating, ice, riding) from `FOOT_SLIDE` for matching rigs, or all rigs without a regex. `FOOT_FLOAT` and `FOOT_SINK` still apply. Pass only glides and freezes the approved shot plan names.
 - `--step N` is for quick looks; scope by shot and rig for speed.
@@ -77,7 +78,7 @@ A finding is on screen when the object renders on that frame and projects into t
 | `CAMERA_STEP` | CONSTANT camera transform, constraint, or lens keys, or a lens rate over 60 mm/s. |
 | `CAMERA_JERK` | Camera acceleration over 6 m/s² or 900 deg/s². |
 | `CAMERA_JITTER` | Three or more acceleration samples over 2 m/s² or 50 deg/s² alternating in sign. |
-| `STATIC_CAMERA` | Warn: the camera moves in less than 80% of a shot's frames. The profile wants 95%. |
+| `STATIC_CAMERA` | Warn: the camera moves in less than 80% of a shot's frames. The long-take profile wants 95%. Expected on still shots in [film style](film-camera.md#still-or-moving). |
 | `DEAD_HOLD` | The camera and every on-screen rig and prop are exactly still: warn at 0.4 s, fail at 1.0 s. Keyed face swaps count as motion. |
 | `RIG_FROZEN` | A rig's body is exactly still, even under a moving camera: warn at 0.4 s, fail at 1.0 s, at the run's first frame. Face swaps do not count; `DEAD_HOLD` runs are not repeated. Add `apply_idle`, then redo that span's IK matches. |
 | `CUT_LEAK` | In an active Action (not NLA), a location or rotation key on cut C follows a non-CONSTANT key before C − 1, so the outgoing tail drifts. Reported at C − 1; fails on screen over 5 mm or 1°. Steady waypoints and cameras not cut to are skipped. Fix: a CONSTANT hold key on C − 1. |

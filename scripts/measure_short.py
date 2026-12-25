@@ -108,7 +108,7 @@ PROFILES = {
     ],
     "long": [  # references/long-form.md. Pace comes from one 9-minute video without audience data, so it only warns.
         ("cuts_per_min", "cuts_per_min", 6, 14, "warn"),
-        ("camera_moving", "camera_moving_fraction", 0.7, None, "warn"),
+        ("camera_moving", "camera_moving_fraction", 0.35, None, "warn"),
         ("unique_frames", "unique_fraction", 0.97, None, "fail"),
         ("pops", "pops", None, 0, "warn"),
         ("frozen_tails", "frozen_tails", None, 0, "warn"),
@@ -123,6 +123,15 @@ PROFILES = {
     ],
     "none": [],
 }
+# references/film-camera.md: the long-take voice, length and sound, cut like the studied clips (17-18 cuts a minute,
+# camera moving in 47-74% of frames).
+PROFILES["film"] = [
+    ("cuts_per_min", "cuts_per_min", 14, 24, "fail", (11, 28)),
+    ("median_shot", "median_shot_s", 1.9, 3.2, "fail", (1.6, 4.0)),
+    ("camera_moving", "camera_moving_fraction", 0.35, 0.85, "warn"),
+    ("unique_frames", "unique_fraction", 0.99, None, "fail", (0.96, None)),  # a still, empty frame may wait for someone
+    *(r for r in PROFILES["reference"] if r[0] not in {"cuts", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving", "unique_frames"}),
+]
 
 
 def run(cmd):

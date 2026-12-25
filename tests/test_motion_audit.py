@@ -409,7 +409,7 @@ def test_glitch_fixture():
     report = audit_motion(scene=scene)
     assert {"tool", "version", "blend", "blend_sha256", "scene", "fps", "range", "step", "thresholds", "shots", "findings",
             "summary", "status", "allowed"} == set(report), sorted(report)
-    assert report["allowed"] == {"holds": [], "glides": []}, report["allowed"]
+    assert report["allowed"] == {"holds": [], "glides": [], "snaps": []}, report["allowed"]
     assert report["tool"] == "kreelux.motion_audit" and report["version"] == 1 and report["fps"] == FPS
     assert [s["id"] for s in report["shots"]] == [name for name, _ in SHOTS]
     by_shot = {}
@@ -466,6 +466,9 @@ def test_glitch_fixture():
     allowed = audit_motion(scene=scene, shot_ids="^hold$", allow_holds=[(s + 100, s + 250)])
     assert allowed["findings"] == [] and allowed["status"] == "pass", allowed["findings"]
     s, e = START["frozen"]
+    snapped = [audit_motion(scene=scene, shot_ids="^slam$", allow_snaps=w)["summary"]["by_code"].get("CAMERA_JERK", 0)
+               for w in ((), [(0, 10 ** 6)])]
+    assert snapped[0] and not snapped[1], snapped
     allowed = audit_motion(scene=scene, shot_ids="^frozen$", allow_holds=[(s, e)])
     assert allowed["findings"] == [] and allowed["allowed"]["holds"] == [[s, e]], allowed
     s, e = START["glide"]  # a story glide passes only inside its window and for the rigs it names
