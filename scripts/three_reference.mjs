@@ -35,6 +35,9 @@ export async function saveReference(page, takePath, destination) {
               || matrices.some(row => row.some(n => !Number.isFinite(n)))) {
             throw Error('Invalid transform or unsupported camera at frame ' + f);
           }
+          // Blender's 32-bit import misses its 0.1 mm limit out there.
+          const far = matrices.findIndex(m => Math.hypot(m[12], m[13], m[14]) > 2000);
+          if (far >= 0) throw Error(names[far] + ' is over 2 km from the origin at frame ' + f);
           const record = { f, camera: names[objects.indexOf(camera)], yfov: camera.getEffectiveFOV(), matrices };
           result += JSON.stringify(record) + '\n';
         }

@@ -50,6 +50,16 @@ with TemporaryDirectory() as tmp:
     assert not any(min(c) > 235 or max(c) < 25 for _, c in plain), "caption leaked before its first frame"
     assert any(min(c) > 235 for _, c in held) and any(max(c) < 25 for _, c in held), "caption missing while held"
     assert json.loads(Path(f"{output}.captions.json").read_text())["events"][3]["text"] == "BWAAA"
+    # A silent ending: the last word stays until --until and is gone from that frame on.
+    quiet = tmp / "quiet.mp4"
+    assert burn(source, words, quiet, size=(540, 720), until=1.75)["last_frame"] == 104
+    white = lambda frame: any(min(c) > 235 for _, c in frame_image(quiet, frame, FPS).crop(band).getcolors(1 << 20))  # noqa: E731
+    assert white(103) and not white(106) and not white(118), "the last caption did not end"
+    try:
+        burn(source, words, tmp / "early.mp4", until=1.0)
+        raise AssertionError("the end cut a caption off")
+    except ValueError:
+        pass
     try:
         burn(source, words, output)
         raise AssertionError("existing output was overwritten")

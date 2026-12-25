@@ -7,6 +7,8 @@ names in source.blend, and name only the broken frames. From the episode folder:
       --plan 04_three/qa/step11/plan.json --export 05_output/export --spans 1306-1309 2051-2054 \
       --audio 05_output/master.wav --output 05_output/corrected
 
+A --mode preview folder works the same way, before its review: --export 04_three/qa/step11/preview.
+
 The export must be of this saved file and plan. Its finish review, Step 12 record and picture checks run again. Two
 frames on each side of a span are drawn too: they must match the export, or nothing is replaced. The export is never
 changed. --output must not exist. It gets the redrawn frames, a full set of frames, video.mp4 and a report, and can be
@@ -57,14 +59,16 @@ def redraw(plan_path: Path, export: Path, texts: Sequence[str], audio: Path, out
     source = plan["source"]
     if "take" not in source:
         raise ValueError("This redraws cuts built in Three.js. Render an audited Blender cut again with its own route.")
-    take_path, rows, picture = tool.verify_three_route(plan_path, plan, blend, fps, "export")
+    report = json.loads((export / "fast_eevee_report.json").read_text(encoding="utf-8"))
+    mode = "preview" if report.get("mode") == "preview" else "export"  # a preview has no finish review yet
+    take_path, rows, picture = tool.verify_three_route(plan_path, plan, blend, fps, mode)
     blueprint = tool.source_path(plan_path, source, "blueprint_approval")
     tool.verify_approval(blueprint)
     ledger_path = tool.source_path(plan_path, source, "world_state") if "world_state" in source else None
-    report = json.loads((export / "fast_eevee_report.json").read_text(encoding="utf-8"))
-    expected = {"status": "complete", "mode": "export", "blend_sha256": tool.file_sha256(blend), "picture": picture,
+    expected = {"status": "complete", "mode": mode, "blend_sha256": tool.file_sha256(blend), "picture": picture,
                 "take_sha256": tool.file_sha256(take_path), "blueprint_approval_sha256": tool.file_sha256(blueprint),
-                "world_state_sha256": tool.file_sha256(ledger_path) if ledger_path else None, "fps": fps, "samples": samples}
+                "world_state_sha256": tool.file_sha256(ledger_path) if ledger_path else None, "fps": fps,
+                "samples": tool.PREVIEW_SAMPLES if mode == "preview" else samples}
     if changed := [key for key, value in expected.items() if report.get(key) != value]:
         raise ValueError(f"{export} is not a finished export of this saved file and plan ({', '.join(changed)}).")
     spans = read_spans(texts, plan["shots"])
@@ -78,7 +82,8 @@ def redraw(plan_path: Path, export: Path, texts: Sequence[str], audio: Path, out
     bpy.context.preferences.system.gl_texture_limit = "CLAMP_1024"
     shots = [shot for shot in plan["shots"] if any(shot is span[0] for span in spans)]
     tool.inspect_geometry({**plan, "shots": shots}, samples, fps, None, ledger)
-    if missed := tool.unjudged(tool.runs(note for shot in shots for note in shot["found"]), rows):
+    if rows is not None and (missed := tool.unjudged(
+            tool.runs(note for shot in shots for note in shot["found"]), rows)):
         raise tool.FinishBlocked(missed)
     tool.share_materials("".join(str(json.loads(path.read_text(encoding="utf-8")))
                                  for path in (ledger_path, take_path) if path))

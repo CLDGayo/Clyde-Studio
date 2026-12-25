@@ -23,6 +23,8 @@ Findings nobody can see are never a question for the user.
 
 ## Step 11: prove one saved file
 
+Keep every script and command that builds the film in the episode's `11_finish/rebuild/` as you run it, through Step 13, with a `README.md` that gives the order. Add the motion and sound commands from the earlier steps. On two films they were only in a temporary folder when the archive was made, and a restart would have lost them.
+
 Finish the look on stills first, because every new save of the finishing file needs steps 1–4 again. Create a fresh folder for each saved version in the episode's `04_three/qa/`: `step11/`, then `step11-r2/` and so on. The samples run from `04_three/` and assume the take is directly in it. For a take in a subfolder keep the evidence in `04_three/qa/`, and point `blend`, `take`, `transfer` and the command paths at that subfolder.
 
 1. Run [`three_handoff.py verify`](three-animation.md#transfer-and-finish-in-blender) on the saved file, with `qa/step11/binding.json` as its last argument. It proves the motion still matches the approved movie.

@@ -149,7 +149,7 @@ def protected_bands(path, size, fps, count):
     return [shifts[r["shot"]] for r in info["frames"]]
 
 
-def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None, protect=None):
+def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None, protect=None, until=None):
     video, output = Path(video), Path(output)
     if output.exists():
         raise FileExistsError(f"Output already exists: {output}. Choose a fresh path.")
@@ -163,6 +163,9 @@ def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None, p
     events = build_events(words, sfx_rows, fps, frame_count, lead)
     if not events:
         raise ValueError("No caption words fall inside the picture.")
+    end = frame_count if until is None else min(frame_count, round(until * fps))
+    if end <= events[-1][0]:
+        raise ValueError("The captions end before the last one starts.")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         blank = tmp / "blank.png"
@@ -170,7 +173,7 @@ def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None, p
         shifts = protected_bands(protect, size, fps, frame_count) if protect else [0] * frame_count
         cards, sources = {}, [blank] * frame_count
         for i, (first, text) in enumerate(events):
-            last = events[i + 1][0] if i + 1 < len(events) else frame_count
+            last = events[i + 1][0] if i + 1 < len(events) else end
             if not 0 <= first < last <= frame_count:
                 raise ValueError("Caption events exceed the frame range")
             for index in range(first, last):
@@ -216,7 +219,7 @@ def burn(video, words_path, output, *, sfx=None, lead=2, size=None, font=None, p
                 raise RuntimeError(f"Caption {text!r} is not visible at frame {first} (mean change {change:.1f}).")
     report = {"video": str(output), "size": list(size), "fps": str(fps), "frames": frame_count, "font": str(font),
               "lead_frames": lead, "captions": len(events), "first_frame_caption": events[0][0] == 0,
-              "checks": checks, "events": [{"frame": f, "time": round(float(f / fps), 3), "text": t}
+              "checks": checks, "last_frame": end - 1, "events": [{"frame": f, "time": round(float(f / fps), 3), "text": t}
                                           for f, t in events]}
     if protect:
         report["lane_changes"] = [{"frame": f, "shift_px": shift} for f, shift in enumerate(shifts)
@@ -235,11 +238,12 @@ def main():
     parser.add_argument("--size", help="upload size WxH, e.g. 2160x3840 (Lanczos upscale before captions; default: the source size)")
     parser.add_argument("--font", type=Path)
     parser.add_argument("--protect", type=Path, help="Ordered shot and projected action boxes at output size")
+    parser.add_argument("--until", type=float, help="second at which the last caption leaves, for a silent ending (default: the end)")
     args = parser.parse_args()
     size = tuple(int(v) for v in args.size.lower().split("x")) if args.size else None
     if args.lead_frames < 0 or (size and (len(size) != 2 or min(size) <= 0)):
         parser.error("Use a nonnegative lead and a WxH size.")
-    report = burn(args.video, args.words, args.output, sfx=args.sfx, lead=args.lead_frames, size=size, font=args.font, protect=args.protect)
+    report = burn(args.video, args.words, args.output, sfx=args.sfx, lead=args.lead_frames, size=size, font=args.font, protect=args.protect, until=args.until)
     print(json.dumps({k: v for k, v in report.items() if k != "events"}, indent=1))
 
 

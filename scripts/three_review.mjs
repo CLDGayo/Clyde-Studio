@@ -583,6 +583,12 @@ if (images || reference) {
                                   null,{timeout:120000});
         const error = await page.locator('#status').textContent();
         if (error) throw Error(error);
+        // Motion first: it is quick, and it stops on parts Blender would refuse before the long picture capture.
+        if (reference) {
+            const {saveReference} = await import('./three_reference.mjs');
+            verifySources();
+            await saveReference(page,takePath,reference);
+        }
         if (images) {
             mkdirSync(images);
             const hashes = {};
@@ -610,11 +616,6 @@ if (images || reference) {
                 });
             } else record.frames=hashes;
             writeFileSync(resolve(images,design?'views.json':'capture.json'),JSON.stringify(record),{flag:'wx'});
-        }
-        if (reference) {
-            const {saveReference} = await import('./three_reference.mjs');
-            verifySources();
-            await saveReference(page,takePath,reference);
         }
     } finally {
         await browser.close();

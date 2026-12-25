@@ -18,7 +18,7 @@ const take = {
     marks:[{frame:4,label:'</script><script>throw 1</script>'}]
 };
 
-function fixture(animated=true, fault) {
+function fixture(animated=true, fault, change=()=>{}) {
     // One fixed triangle and two cameras mounted on the same animated parent.
     let binary = Buffer.from(new Float32Array([
         0, 7/24, -.75,0,0, .75,0,0, -.36,-.7,-3, .36,-.7,-3, 0,.7,-3
@@ -65,6 +65,7 @@ function fixture(animated=true, fault) {
         binary = Buffer.concat([binary,Buffer.from(new Float32Array(extra).buffer)]);
         data.buffers[0].byteLength = binary.length;
     }
+    change(data);
     const json = JSON.stringify(data);
     const header = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4));
     const ints = (...v)=>Buffer.from(new Uint32Array(v).buffer);
@@ -131,6 +132,13 @@ try {
     const moving=JSON.parse(readFileSync(join(root,'camera','views.json')));
     assert.notEqual(moving.views[1].sha256,moving.views[2].sha256);
     rmSync(join(root,'review.html'));
+    // Blender refused a preview lamp 19 km away only after the whole capture.
+    writeFileSync(join(root,'fault.glb'),fixture(true,undefined,
+        d=>d.scenes[0].nodes.push(d.nodes.push({name:'Part',translation:[19000,0,0]})-1)));
+    assert.match(run({glb:'fault.glb',controls:['Rig','Part']},'--frames','stopped','--reference','stopped.ndjson').stderr,
+        /Part is over 2 km from the origin at frame 1/);
+    assert(!readdirSync(root).includes('stopped'),'pictures were taken before the motion check');
+    for (const name of ['review.html','stopped.ndjson']) rmSync(join(root,name));
     const valid = run({},'--frames','frames','--reference','world.ndjson');
     assert.equal(valid.status,0,valid.stderr);
     assert.doesNotMatch(readFileSync(join(root,'review.html'),'utf8'), /<script>throw 1/);
@@ -151,7 +159,7 @@ try {
     assert.notEqual(run({}).status,0);
     if(!keep) rmSync(join(root,'review.html'));
     assert.notEqual(run({},'--frames','frames').status,0);
-    console.log('PASS: import faults named before capture, static and animated design views, clip, routes, unsafe text, frame range, capture, dimensions, overwrite guards');
+    console.log('PASS: import and distance faults named before capture, static and animated design views, clip, routes, unsafe text, frame range, capture, dimensions, overwrite guards');
 } finally {
     if(!keep) rmSync(root,{force:true,recursive:true});
 }

@@ -99,6 +99,21 @@ def redraw_check(root, plan):
     assert label == "bt709", label  # a real Blender PNG, which says sRGB
 
 
+def redraw_preview_check(root, plan):
+    """A broken preview frame can be drawn again before anyone has reviewed the preview, with the preview's own samples."""
+    frame = root / "preview/frames/000005.png"
+    kept = frame.read_bytes()
+    clean = shots.pixels(frame)
+    frame.write_bytes((root / "preview/frames/000020.png").read_bytes())
+    (root / "plan.json").write_text(json.dumps(plan))
+    bpy.ops.wm.open_mainfile(filepath=str(root / "finishing.blend"))
+    redraw_frames.redraw(root / "plan.json", root / "preview", ["5-5"], root / "mix.wav", root / "preview-fixed")
+    report = json.loads((root / "preview-fixed/fast_eevee_report.json").read_text())
+    assert report["mode"] == "preview" and report["samples"] == 2 and report["findings"], report
+    assert np.abs(shots.pixels(root / "preview-fixed/frames/000005.png") - clean).max() < 10 / 255, "not the same picture"
+    frame.write_bytes(kept)
+
+
 def main():
     shots.verify_approval = lambda _path: None  # test_production_blueprints.py covers the receipt
     with TemporaryDirectory() as directory:
@@ -148,6 +163,7 @@ def main():
         assert not any("Out of frame" in f["objects"] for f in report["findings"]), report["findings"]
         assert {("S01", "STRAY_OBJECT", 1, 12, "Left over"), ("S02", "STRAY_OBJECT", 13, 24, "Left over"),
                 ("S02", "CAMERA_INSIDE_BODY", 20, 21, "Porch")} <= found, found
+        redraw_preview_check(root, plan)
         run("inspect", "declared", added_objects=["Left *"])
         declared = json.loads((root / "declared/fast_eevee_report.json").read_text())["findings"]
         assert "STRAY_OBJECT" not in {f["code"] for f in declared}, declared
