@@ -29,7 +29,7 @@ Show the first impossible result against the ordinary version in the same action
 
 **Promise.** What is it like to live under a rule everyone here takes for granted?
 
-Open on someone casually doing the impossible. Show two adaptations in different parts of daily life. Let an ordinary habit expose a cost, a contradiction or someone the system overlooks. Clyde must decide what to do with the same rule. Return to one routine so we can see who lives differently now.
+Open on someone casually doing the impossible. Show two adaptations in different parts of daily life, with the [main problem already under way](first-45-seconds.md#write-it). Let an ordinary habit expose a cost, a contradiction or someone the system overlooks. Clyde must decide what to do with the same rule. Return to one routine so we can see who lives differently now.
 
 **Hook.** “Our houses follow us to school and wait in the parking lot. Today mine followed the new kid home.”
 

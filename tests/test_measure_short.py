@@ -131,4 +131,11 @@ with TemporaryDirectory() as tmp:
     assert voice["reference"]["wpm"] == "fail" and voice["reference"]["longest_pause"] == "fail", voice
 film = [row[0] for row in PROFILES["film"]]  # the long-take voice and sound with film cutting
 assert len(film) == len(set(film)) and {"wpm", "captions", "loudness_i", "unique_frames"} <= set(film), film
+# A talk-led read (149 wpm, 54 pauses, one 2.3 s silence) passes the film voice range; dead air and a rushed read don't.
+def film_voice(**m):
+    lim = {r[0]: r for r in PROFILES["film"]}
+    return {k: grade(v, *lim[k][2:]) for k, v in m.items()}
+assert set(film_voice(wpm=149.0, pauses=54, longest_pause=2.329).values()) == {"pass"}
+assert film_voice(wpm=140) == {"wpm": "fail"}
+assert film_voice(wpm=205, pauses=70, longest_pause=3.1) == {"wpm": "fail", "pauses": "warn", "longest_pause": "fail"}
 print("measure_short tests passed")

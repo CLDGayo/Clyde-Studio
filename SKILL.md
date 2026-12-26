@@ -15,6 +15,8 @@ Open each step with its number, what you will do, and what the user receives. Re
 
 **Story development.** For other new ideas, batches, scripts and revisions, [compare multiple SensBlox stories](references/story-and-voice.md#study-the-stories) before drafting. Give Clyde a personal reason to act, plant a clue that changes meaning, and let his choice change something we can see. Vary the conflict, relationships and ending. The production profile sets pacing. Run the [storytelling audit](references/story-and-voice.md#sensblox-storytelling-audit) on the actual script before recording. Preserve approved episodes and locked narration unless the user requests a revision.
 
+**First 45 seconds.** In our one Short that kept spreading, the lead in keeping viewers was won there. For every new Short use [the first 45 seconds](references/first-45-seconds.md) when choosing, writing and recording the story, at the Step 9 movie, and when the user asks how a Short did. Something plainly odd happens at once, the main problem is on screen by about 0:10 and keeps coming back, people talk or wonder about it, and nothing stops for an “I'm Clyde” introduction.
+
 **Retention review.** Apply the [SensBlox timing findings](references/story-and-voice.md#retention-guidance) and [100-point retention scorecard](references/retention-scorecard.md) to new work. Use the Step 2 script review and Step 11 playback, then the existing production record. Scores are advisory editorial judgments. Never report a score as audience retention, withhold a preview for scoring or start an extra repair cycle. For a score-only request, assess the specified version and stop.
 
 **Reference fidelity.** For a reference match, alternate format or production comparison, use [production fidelity](references/production-fidelity.md). Track demonstrated production checks separately from the editorial score. Preserve the 9:16 and 24 fps default. For explicit 1:1, 3:4 or native delivery, lock the named preset and cadence during the existing planning session. Author each format in 3D.
@@ -122,7 +124,7 @@ In Codex, use these approved targets at each step, phase change, direct jump or 
 
 ### Step 1 — Study SensBlox and Choose the Story
 
-Read [reference settings](references/story-and-voice.md#reference-channel-and-settings), [study the stories](references/story-and-voice.md#study-the-stories), [choose a story format](references/story-formats.md) and [critique each premise](references/story-and-voice.md#critique-each-premise). Use the saved studies first. Reuse that comparison for the batch.
+Read [reference settings](references/story-and-voice.md#reference-channel-and-settings), [study the stories](references/story-and-voice.md#study-the-stories), [the first 45 seconds](references/first-45-seconds.md), [choose a story format](references/story-formats.md) and [critique each premise](references/story-and-voice.md#critique-each-premise). Use the saved studies first. Reuse that comparison for the batch.
 
 **First ask what video this is.** Ask before anything else, including when the user gave something to follow (user, 2026-12-24). Skip it if the user already said: “Short” or a length up to 3 minutes is short form, “long” or a longer length is long form. Ask once per batch, record the answer and reuse it on resume. An episode already in production keeps its format and is never asked.
 
@@ -170,7 +172,7 @@ Read [script and cue inventory](references/story-and-voice.md#script-and-cue-inv
 
 > I’ll write Clyde’s narration and check whether the audience can spot the clue, understand his choice and feel the payoff.
 
-Deliver title options, clean script, shot breakdown, cue inventory and `Script_tagged.md`. Include the audit verdict, a concrete setup and payoff pair, the [partial script score](references/retention-scorecard.md#when-to-score) out of the assessed weight (up to 74) and any remaining issue in the same review. Resolve material weaknesses in the draft and lock the user-approved version. No separate audit approval or new numbered step.
+Deliver title options, clean script, shot breakdown, cue inventory and `Script_tagged.md`. Include the audit verdict, the [first 45 seconds check](references/first-45-seconds.md#check-it), a concrete setup and payoff pair, the [partial script score](references/retention-scorecard.md#when-to-score) out of the assessed weight (up to 74) and any remaining issue in the same review. Resolve material weaknesses in the draft and lock the user-approved version. No separate audit approval or new numbered step.
 
 ### Step 3 — Record the Voice and Time the Words
 

@@ -123,14 +123,18 @@ PROFILES = {
     ],
     "none": [],
 }
-# references/film-camera.md: the long-take voice, length and sound, cut like the studied clips (17-18 cuts a minute,
-# camera moving in 47-74% of frames).
+# references/film-camera.md: the long-take length and sound, cut like the studied clips (17-18 cuts a minute,
+# camera moving in 47-74% of frames). The voice range is wider: our best-watched Short is talk-led, 149 wpm with 54
+# pauses, the longest 2.3 s (references/first-45-seconds.md).
 PROFILES["film"] = [
     ("cuts_per_min", "cuts_per_min", 14, 24, "fail", (11, 28)),
     ("median_shot", "median_shot_s", 1.9, 3.2, "fail", (1.6, 4.0)),
     ("camera_moving", "camera_moving_fraction", 0.35, 0.85, "warn"),
     ("unique_frames", "unique_fraction", 0.99, None, "fail", (0.96, None)),  # a still, empty frame may wait for someone
-    *(r for r in PROFILES["reference"] if r[0] not in {"cuts", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving", "unique_frames"}),
+    *(r for r in PROFILES["reference"] if r[0] not in {"cuts", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving", "unique_frames", "wpm", "pauses", "longest_pause"}),
+    ("wpm", "wpm", 145, 195, "fail"),
+    ("pauses", "pauses_over_0_4s", None, 60, "warn"),
+    ("longest_pause", "longest_pause_s", None, 2.5, "fail"),
 ]
 
 
