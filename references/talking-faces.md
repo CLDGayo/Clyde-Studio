@@ -55,6 +55,8 @@ Merge all tracks into the [single take](three-animation.md#animate-the-whole-cut
 
 Check the full rough cut in Step 9. Look for the first spoken sound, closed pauses, handoffs between speakers, changes across cuts and the last word. Apply corrections in Three.js within Step 10’s existing budget. In Step 11 compare the reopened Blender selector with the exported layer on the same frames. The selector value is the layer’s zero-based index in the actor’s group. Map event `open` to `mouth_open` and include the held expression at both shot boundaries in the audit manifest.
 
+**Check the moving hand against the speaking mouth.** When a hand or held prop passes close to a speaker's lips, inspect the shot camera from approach through release, including every frame of the short crossing. Check the lip shapes against the audible syllable at normal speed. A clear prop and correct facial animation can still leave the wrist hiding the word. In Four Beds the wool cleared the mouth before the fist did. A hand passing beside the speaker's cheek with the lips readable is fine.
+
 ## Repeat face touch-ups on every mouth
 
 A talking face is a copy of the still one, and the copy keeps its "already touched up" mark. Red heart eyes and freckles then vanish while the actor speaks. Record touch-ups per mouth picture, run them on all eight speaking mouths, and compare still and talking versions side by side (We Woke Up in Steal An Egg, Dad's hearts).

@@ -169,6 +169,8 @@ uv run "$HOME/.codex/skills/kreelux/scripts/align_words.py" "03_audio/take-02.wa
 
 Use a fresh output filename. The helper needs FFmpeg and faster-whisper; `--model` takes a cached model.
 
+**Listen across inserted pauses.** Before locking the voice, compare each new join with the dry recording from the last stressed vowel through the next word. A word can end inside the aligner's time box while its final s, z or breath continues beyond it. Listen for a detached consonant after the new silence. If it belongs to the preceding word, leave the sound attached and place the pause in the following quiet interval. Preserve the next onset and recheck the timing map. In Four Beds, both “beds” and “ones” passed word coverage with their endings split. An intact ending followed by a quiet gap needs no change.
+
 **Measure the voice before locking.** With only `--words`, the script checks wpm, pauses over 0.4 s and the longest pause against the profile, and exits 1 on a failure. The film range also allows talk-led reads, so compare a narrator-led take with its own numbers in the [table](#reference-channel-and-settings).
 
 ```sh

@@ -198,6 +198,8 @@ A matching import proves the motion was carried over, not that it looks good. Ke
 - Texture relief is measured in metres. Scale it down with anything shown as a miniature.
 - A thin bright line on a face is sun slipping between two parts of the set. Ray cast from the face toward the sun, turn the sun a few degrees for that whole shot, and test the new angle over every frame of it.
 
+- For an open sky dome, compare views through gaps at the highest and lowest camera angles on the first finished stills. A ray below the horizon can miss the dome and expose the world's fill colour. Where the player shows a background colour, match that cue for camera rays while retaining the world bounce for indirect light. Check a second angle that actually sees the ground or a passing actor. Keep those surfaces visible. In Four Beds the lower door openings looked white at night from one angle and correctly showed grass from another.
+
 Stage refuses a GLB mesh that has points but no triangle: Blender 5.2 crashes on it. Leave the named scrap out of the Three.js export.
 
 4. If transfer, playback or delivery exposes a defect, identify the first affected frame. [Return to Three.js](#repair-in-threejs) for any correction, including export mapping. Keep the same ledger. Invalidate stale evidence and import the newly verified revision into a clean finishing file. Never patch a shot in Blender or transfer every intermediate repair attempt.
