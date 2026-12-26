@@ -26,14 +26,14 @@ Each rule says how sure we are.
 
 ## Check it
 
-Do this inside the Step 2 storytelling audit. On a locked script or the Step 9 movie, only tell the user what you found and change nothing. It adds no approval, score or repair round.
+Do this inside the Step 2 storytelling audit, and repeat checks 2 and 3 with the draft voice's real times in Step 3, while lines can still change. On a locked script or the Step 9 movie, only tell the user what you found and change nothing. It adds no approval, score or repair round.
 
 1. Watch or read the first ten seconds without sound or narration. Can a stranger say what the person did and what went wrong?
 2. Write the second when the main problem first shows, and each time it returns before 0:45.
 3. Read every line from 0:10 to 0:45. If a line would still make sense with the problem removed, and it is not the early clue or what Clyde could lose, cut it, move it later or turn it into a question about the problem.
 4. Look for a pause where Clyde describes himself or the town. Remove it.
 
-Show the user the answers in two or three lines with the script.
+Show the user the answers in two or three lines with the [whole story plan](whole-story-plan.md#5-show-it-once).
 
 ## Read the result
 

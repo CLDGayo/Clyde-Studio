@@ -254,7 +254,7 @@ Run from the skill folder with FFmpeg, FFprobe and uv on the PATH. Set `BLENDER`
 BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 for fixture in tests/test_*.py; do
   case "$fixture" in
-    tests/test_production_blueprints.py|tests/test_captions.py|\
+    tests/test_production_blueprints.py|tests/test_retime_plans.py|tests/test_captions.py|\
     tests/test_measure_short.py|tests/test_master_audio.py|tests/test_scene_music.py|\
     tests/test_frame_faults.py|tests/test_caption_faces.py|tests/test_join_chapters.py) continue ;;
   esac
@@ -268,6 +268,7 @@ uv run --no-project --with numpy --with pillow python tests/test_frame_faults.py
 uv run --no-project --with numpy --with pillow python tests/test_caption_faces.py
 uv run --with numpy python tests/test_join_chapters.py
 python3 tests/test_production_blueprints.py
+python3 tests/test_retime_plans.py
 ```
 
 `test_verified_actions.py`, `test_motion_helpers.py`, `test_motion_controls.py`, and `test_render_format.py` take an optional `-- --rig PATH` to the stock Blocky rig and otherwise extract it from the starter-rigs archive in `~/Downloads/Content`. `test_motion_controls.py` runs the audit, library, and IK helpers together. The other fixtures build tiny scenes.

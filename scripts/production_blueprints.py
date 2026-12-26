@@ -23,6 +23,8 @@ PLAN_NAMES = {
     8: "08_animation_continuity_plan.md",
 }
 RECEIPT_NAME = "blueprint_approval.json"
+STORY_PLAN = "Whole story plan.md"
+STORY_WORDS = re.compile(r"^\s*[-*+]\s+\*\*Words:\*\*(.*)$", re.MULTILINE)
 SCHEMA_VERSION = 1
 REQUIRED_SECTIONS = ("What TO DO", "What NOT TO DO")
 INPUT_KEYS = ("script", "narration", "words")
@@ -221,18 +223,31 @@ def _timestamps(script, words_path, duration):
         raise ValueError("The aligned words do not match the locked spoken script.")
 
 
+def _check_story_plan(path, script):
+    """The page the user reads must hold every spoken word, in order."""
+    shown = WORD.findall(" ".join(STORY_WORDS.findall(path.read_text(encoding="utf-8-sig"))).casefold())
+    spoken = WORD.findall(script.read_text(encoding="utf-8-sig").casefold())
+    if shown != spoken:
+        at = next((i for i, pair in enumerate(zip(shown, spoken)) if pair[0] != pair[1]), min(len(shown), len(spoken)))
+        raise ValueError(f"{path.name} differs from the script at word {at + 1}: "
+                         f"{' '.join(shown[at:at + 6]) or 'nothing'!r} instead of {' '.join(spoken[at:at + 6]) or 'nothing'!r}")
+
+
 def inspect_blueprints(plans_dir, script, narration, words, fps=24):
     """Read and validate the five plans and their locked inputs without recording approval."""
     folder = Path(plans_dir).expanduser().resolve()
     inputs = {key: _require_file(path) for key, path in zip(INPUT_KEYS, (script, narration, words))}
     plans = {name: _require_file(folder / name) for name in PLAN_NAMES.values()}
-    files = set(inputs.values()) | set(plans.values())
+    story_plan = folder / STORY_PLAN  # absent from episodes approved before 2026-12-26
+    files = set(inputs.values()) | set(plans.values()) | ({story_plan} if story_plan.is_file() else set())
     digests = {path: _sha256(path) for path in files}
     for path in plans.values():
         _validate_plan(path)
     fps = _approved_fps(fps)
     duration = _audio_duration(inputs["narration"])
     _timestamps(inputs["script"], inputs["words"], duration)
+    if story_plan in digests:
+        _check_story_plan(story_plan, inputs["script"])
     if any(_sha256(path) != digest for path, digest in digests.items()):
         raise ValueError("A plan or locked input changed while the blueprint gate was reading it. Review again.")
     bundle = {
@@ -243,6 +258,7 @@ def inspect_blueprints(plans_dir, script, narration, words, fps=24):
         "inputs": {key: {"path": os.path.relpath(path, folder), "sha256": digests[path]}
                    for key, path in inputs.items()},
         "plans": {name: digests[path] for name, path in plans.items()},
+        **({"story_plan": digests[story_plan]} if story_plan in digests else {}),
     }
     snapshot = json.dumps(bundle, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return {**bundle, "reviewed_digest": hashlib.sha256(snapshot.encode("utf-8")).hexdigest()}
@@ -326,6 +342,9 @@ def verify_approval(receipt, *, script=None, narration=None, words=None, fps=Non
         if _sha256(plan) != digest:
             raise ValueError(f"Stale blueprint approval. Review the changed plan with the user: {plan}")
 
+    page = folder / STORY_PLAN
+    if data.get("story_plan") != (_sha256(page) if page.is_file() else None):
+        raise ValueError(f"Stale blueprint approval. The whole story plan was added, changed or removed: {page}")
     current = inspect_blueprints(folder, **approved_paths, fps=data["fps"])
     if (current["reviewed_digest"] != data["reviewed_digest"] or current["plans"] != data["plans"]
             or current["duration_seconds"] != data["duration_seconds"]

@@ -98,7 +98,7 @@ uv run "$K/scene_music.py" 03_audio/music.json 03_audio/take-words.json
 
 This refuses missing or repeated reasons and any that lean on numbers, tags or popularity. Fix a refused choice by choosing again, never by rewording it, unless the flagged word belongs to the story and not the song, as in "Clyde beat him home".
 
-Put the printed scenes in plan 07 with each song's reason and rivals. In the single plan approval give every song and runner-up one plain line: why, file name, YouTube Audio Library, and size (about 2.4 MB per minute). Say that approving the plans approves those downloads.
+Put the printed scenes in plan 07 with each song's reason and rivals. In the [whole story plan](whole-story-plan.md#5-show-it-once) give every song and runner-up one plain line: why, file name, YouTube Audio Library, and size (about 2.4 MB per minute). Say that approving the plans approves those downloads.
 
 ## Build it at the start of Step 4
 

@@ -83,6 +83,22 @@ class ProductionBlueprintTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPTS / "production_blueprints.py"), command,
                                *map(str, args), *extra], capture_output=True, text=True, timeout=20)
 
+    def test_whole_story_plan_must_match_the_script_and_stays_bound(self):
+        page = self.plans / "Whole story plan.md"
+        self.assertNotIn("story_plan", inspect_blueprints(self.plans, self.script, self.narration, self.words))
+        page.write_text("## 1. Hall\n\n- **Words:** Élodie’s plan\n- **Camera:** still\n\n## 2. Door\n\n- **Words:** fails.\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "word 3"):
+            self.approve()
+        page.write_text("## 1. Hall\n\n- **Words:** Élodie’s plan\n- **Camera:** still\n\n## 2. Door\n\n- **Words:** works.\n", encoding="utf-8")
+        self.approve()
+        self.assertIn("story_plan", verify_approval(self.receipt))
+        page.write_text(page.read_text(encoding="utf-8").replace("still", "moving"), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "whole story plan"):
+            verify_approval(self.receipt)
+        page.unlink()
+        with self.assertRaisesRegex(ValueError, "whole story plan"):
+            verify_approval(self.receipt)
+
     def test_validate_is_read_only_and_cli_requires_explicit_user_approval(self):
         self.assertEqual(PLAN_NAMES, REQUIRED_PLANS)
         validated = self.cli("validate")

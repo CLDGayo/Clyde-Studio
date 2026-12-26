@@ -42,14 +42,14 @@ Deleting is permanent, and getting pictures back means rendering again. Give the
 
 `Film Name/` holds the script, `03_audio/` (one `music.json` and its songs), `shared/` (cast, places and the look), `qa/` and `05_output/` (each join, with the joined voice and words). Also directly in `Film Name/`, `Film Name - Chapter 1/` and so on are normal project folders. Keep the film name in each folder name, because the review library files records by folder name.
 
-**Once for the film:** story and chapter table, script, listening to the voice, the plans message, cast, places, Checkpoint 1, the rough film, the final-look film with one climax sheet, captions, sound, upload and archive. Never add an approval per chapter.
+**Once for the film:** story and chapter table with the voice and its credit limit, the [whole film plan](whole-story-plan.md), cast, places, Checkpoint 1, the rough film, the final-look film with one climax sheet, captions, sound, upload and archive. Never add an approval per chapter.
 
 **Once per chapter:** narration file and word times, five plans and receipt, take, GLB under 380 MB, finish file, Step 12 record and render. A chapter counts as its own cut with its own repair ledger. The film gets two repair rounds. Record a round in the ledger of every chapter it touches.
 
 ## Steps
 
-- **2–3.** Lock the whole script, then record one file per chapter with the same voice and settings. End each chapter on a cut to a new shot inside a pause. Measure each voice with `measure_short.py --profile long`. [Join the voices](#join) and let the user listen once, straight through.
-- **Plans.** Validate every chapter's plans, show them in one message and ask for one yes that names every chapter. Save those words in each receipt. Plan the songs for the whole film. Songs never loop, so no cue is longer than its song.
+- **2–3.** Check the whole script, filler tests included, then record the draft voice, one file per chapter with the same voice and settings. State the credits for the whole film in Step 1. End each chapter on a cut to a new shot inside a pause. Measure each voice with `measure_short.py --profile long`. [Join the voices](#join) so the user can listen straight through.
+- **Plans.** Write one page per chapter and validate every chapter's plans. Show the script, the joined voice and all the pages in one message and ask for one yes that names every chapter. Save those words in each receipt. Plan the songs for the whole film. Songs never loop, so no cue is longer than its song.
 - **4–8.** Build cast and places once in `shared/`. Each chapter exports only what it uses.
 - **9.** Make each chapter's rough cut, join them, add the film's music and show one movie. Ask for timestamped comments, where it got boring, and whether the captions suit a wide film. Wait for the answer.
 - **10.** Repair and capture again only the chapters that need it.

@@ -4,9 +4,10 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
-from production_blueprints import PLAN_NAMES, TABLE_DIVIDER, _visible_markdown, inspect_blueprints
+from production_blueprints import PLAN_NAMES, STORY_PLAN, TABLE_DIVIDER, _visible_markdown, inspect_blueprints
 
 
 HEADERS = {
@@ -134,6 +135,8 @@ def main():
         reviewed = inspect_blueprints(folder, args.script, args.audio, args.words, args.fps)
         check_continuity(folder, reviewed, args.first_frame)
         print(json.dumps(reviewed, ensure_ascii=False, indent=2))
+        if "story_plan" not in reviewed:
+            print(f"Note: no {STORY_PLAN!r} in {folder}. A new video needs it before approval.", file=sys.stderr)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Blueprint continuity blocked: {error}\n")
 
