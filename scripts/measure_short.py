@@ -6,9 +6,9 @@
 
     uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" final.mp4 \
       [--words 03_audio/take-words.json] [--captions final.mp4.captions.json] \
-      [--profile continuous|reference|film|fast-cut|ocean|long|long-film|none] [--format 9:16|16:9|1:1|3:4|native] [--fps 24|60] [--out report.json]
+      [--profile hybrid|continuous|reference|film|fast-cut|ocean|long-hybrid|long|long-film|none] [--format 9:16|16:9|1:1|3:4|native] [--fps 24|60] [--out report.json]
 
-The default is continuous long takes with the current narration and dialogue ranges.
+The default is hybrid tracking with brief film inserts. Use long-hybrid for long form.
 Without VIDEO it measures only the narration in --words (the Step 3 voice check).
 Picture: format, identical frames, cuts (ffmpeg scene scores or masked luma with protected captions), shot lengths, cuts on
 sentence starts, camera-moving fraction (optical flow on a 270 px wide grey proxy
@@ -126,14 +126,23 @@ PROFILES = {
 }
 # Keep the original reference rules for previously approved narrator-led episodes.
 # Dialogue can include reaction pauses in both continuous and film-style Shorts.
-DEFAULT_PROFILE = "continuous"
+DEFAULT_PROFILE = "hybrid"
 SHORT_VOICE = [
     ("wpm", "wpm", 145, 195, "fail"),
     ("pauses", "pauses_over_0_4s", None, 60, "warn"),
     ("longest_pause", "longest_pause_s", None, 2.5, "fail"),
 ]
 VOICE_IDS = {rule[0] for rule in SHORT_VOICE}
-PROFILES[DEFAULT_PROFILE] = [rule for rule in PROFILES["reference"] if rule[0] not in VOICE_IDS] + SHORT_VOICE
+PROFILES["continuous"] = [rule for rule in PROFILES["reference"] if rule[0] not in VOICE_IDS] + SHORT_VOICE
+
+# An insert may push in or hold still. Derive the actual edit mix from the shot routes
+# in hybrid_camera.mjs. Optical flow is only a warning for unusually static footage.
+_HYBRID_REPLACED = {"cuts", "cuts_per_min", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving"}
+for _profile, _base in ((DEFAULT_PROFILE, "continuous"), ("long-hybrid", "long")):
+    PROFILES[_profile] = [
+        *(rule for rule in PROFILES[_base] if rule[0] not in _HYBRID_REPLACED),
+        ("camera_moving", "camera_moving_fraction", 0.70, None, "warn"),
+    ]
 
 # Film-style long videos retain their original movement target.
 PROFILES["long-film"] = [

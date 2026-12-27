@@ -154,6 +154,13 @@ const routes=shots.map(s=>{
     return {id:s.id,end:s.end,node:cameras.get(s.camera).index};
 });
 need(next===end+1,'Incomplete shot coverage');
+if (['hybrid','long-hybrid'].includes(take.profile)) {
+    const {hybridMix} = await import('./hybrid_camera.mjs');
+    const mix = hybridMix(shots);
+    console.log('Hybrid camera:', JSON.stringify(mix));
+    if (mix.trackingFraction <= 0.5)
+        console.warn('Inserts occupy at least half the running time. Review the cutaways in the full edit.');
+}
 const escape = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const require = createRequire(takePath);
 const threeRoot = resolve(dirname(require.resolve('three')),'..');

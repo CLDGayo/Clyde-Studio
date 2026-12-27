@@ -90,6 +90,14 @@ with TemporaryDirectory() as tmp:
     assert g("long", "camera_moving", 0.70) == "pass"
     assert g("long", "camera_moving", 0.69) == "warn"
     assert g("film", "camera_moving", 0.4) == g("long-film", "camera_moving", 0.4) == "pass"
+    # Hybrid edits leave the base shot for reaction inserts. Optical flow cannot count authored inserts.
+    for profile, base in (("hybrid", "continuous"), ("long-hybrid", "long")):
+        assert g(profile, "camera_moving", 0.70) == "pass"
+        assert g(profile, "camera_moving", 0.69) == "warn"
+        camera_rules = {"cuts", "cuts_per_min", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving"}
+        assert [r for r in PROFILES[profile] if r[0] != "camera_moving"] == [
+            r for r in PROFILES[base] if r[0] not in camera_rules
+        ]
     # A final that lost its audio fails instead of skipping the loudness checks.
     silent = tmp / "silent.mov"
     subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(video), "-an", "-c", "copy", str(silent)], check=True)
@@ -128,9 +136,9 @@ with TemporaryDirectory() as tmp:
     cli = subprocess.run([sys.executable, str(SCRIPTS / "measure_short.py"), str(video), "--out", str(out)],
                          capture_output=True)
     assert cli.returncode == 1 and json.loads(out.read_text())["tool"] == "kreelux.measure_short"
-    assert json.loads(out.read_text())["profile"] == "continuous"
+    assert json.loads(out.read_text())["profile"] == "hybrid"
     only = measure(words=words)
-    assert only["profile"] == "continuous"
+    assert only["profile"] == "hybrid"
     assert {c["id"] for c in only["checks"]} == {"wpm", "pauses", "longest_pause"} and "fps" not in only["metrics"]
     # 198 wpm (21 words in 6.35 s) with a 1.42 s signature gap: ocean passes, the reference profile fails both.
     fast_words = tmp / "fast-words.json"

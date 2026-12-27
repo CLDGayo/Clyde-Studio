@@ -105,6 +105,13 @@ try {
     const stands = run({glb:'still.glb',shots:[a,{...b,locked:true,focus:[[4,3,.05]]}]});
     assert.equal(stands.status,0,stands.stderr);
     rmSync(join(root,'review.html'));
+    const mixed = run({glb:'still.glb',profile:'hybrid',shots:[
+        {...a,end:6,cameraMode:'tracking'},
+        {...b,start:7,cameraMode:'insert',reason:'reaction',locked:true,focus:[[7,3,.05]]}
+    ]});
+    assert.equal(mixed.status,0,mixed.stderr);
+    assert.match(mixed.stdout,/"trackingFraction":0.75/);
+    rmSync(join(root,'review.html'));
     // A still camera written on every frame has keys that never change. It stands still too.
     writeFileSync(join(root,'still.glb'),fixture(true,undefined,(d,bytes)=>bytes.writeFloatLE(-.75,20)));
     const held = run({glb:'still.glb',shots:[a,b].map(s=>({...s,locked:true}))});

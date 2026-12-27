@@ -95,7 +95,7 @@ Close the full 360° perimeter with mapped terrain, water or surrounding archite
 
 ## Long-take world rules
 
-These belong to the long-take and ocean styles. [Film style](film-camera.md) sets its own sizes and shots, and keeps only the haze, one light direction per story time and the reuse of sets.
+Use these rules for the moving path in hybrid, long-take and ocean styles. Hybrid inserts keep the same world, staging and lighting. [Film style](film-camera.md) sets its own sizes and shots, and keeps only the haze, one light direction per story time and the reuse of sets.
 
 Targets come from the World checklist of the study named in the [settings](story-and-voice.md#reference-channel-and-settings).
 - **One axis.** Run the world from home to the destination, each with a beacon of its own shape, and never show both. Reverse heading only looking straight down. Keep the light direction consistent at each story time. Place low daylight on the destination side when the story clock supports it. Follow the [scene’s light sources](blender.md#design-lighting-around-story-time) indoors and at night.

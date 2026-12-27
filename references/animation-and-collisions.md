@@ -89,7 +89,7 @@ Frames at 24 fps; scale by FPS ÷ 24.
 
 ## Move the camera in every shot
 
-**Continuous long takes are the default.** Move through the scene in narration order, framing each new subject along the same path. Carry the motion through reactions and pauses. Use smooth changes of direction and speed. Keep locked shots and the still-shot quota in the [optional film style](film-camera.md) only. Ocean and fast-cut follow their own timing. In every style, keep contacts visible, avoid hidden camera, lens or focus switches, and use roll and whips sparingly.
+**Track the action in the default [hybrid edit](hybrid-camera.md).** Apply these moves to the base path and to continuous-only projects. Keep moving under the cutaways. Use [film framing](film-camera.md) on brief, motivated inserts, including a locked camera when the acting carries the shot. Ocean and fast-cut follow their own timing. In every style keep contacts visible, avoid hidden camera, lens or focus switches and use roll and whips sparingly.
 
 The camera supplies most of the motion. Build each camera and its paths in Three.js from the Step 7 source, then sample at the locked FPS. Reuse the approved paths at import. For legacy native camera authoring only, use [camera_moves.py](../scripts/camera_moves.py). It keys location, rotation, and lens on every frame with LINEAR keys, keeps motion outside the range, turns depth of field off (call `set_focus` after the last move), and adds no shake.
 
@@ -98,7 +98,7 @@ The camera supplies most of the motion. Build each camera and its paths in Three
 - **Roll only on impacts and falls** with `roll_kick`. A 4° kick needs `frames` of at least 0.3 s × FPS (8 at 24 fps) to stay under the audit's 900 deg/s² camera limit.
 - **Whips.** `whip` pans 3–4 frames into or out of a cut. Its acceleration fails `CAMERA_JERK` by design, so the Step 11 motion check blocks it. Raise that with the user before keying one.
 - **Key cut to cut.** Easing defaults to linear because the camera is still moving at each cut. A move that ends inside a shot meets the kept motion with a jump; put a cut there or key the gap. `camera_report(camera, f0, f1)` shows the jump and gives `moving_fraction`, which should reach 0.95 for a continuous Short. The [long-form](long-form.md) target is 0.70 across the video.
-- **Solve a missing contact by moving the camera within the take**, not by adding a cut. Cut only for a change of place, time, or height, on the first syllable of a new sentence.
+- **Solve a missing contact by moving the camera within the take**, not by adding a cut. In continuous-only mode, cut only for a change of place, time or height on the first syllable of a new sentence. Hybrid also cuts on a reaction or important story beat.
 - **No hidden cuts.** An insert gets its own camera and timeline marker. Never switch a camera's constraint, lens, or focus with CONSTANT keys inside a shot.
 - **Time-lapse ellipses** need a visible device: a foreground wipe across the lens, or a change of angle or shot size.
 - **Favor wides with crowds in camera** over close-ups.

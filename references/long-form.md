@@ -14,8 +14,8 @@ A long film is made as Short-sized chapters and joined without re-encoding. A fa
 | Picture | `16:9`, 1920 × 1080, 24 fps, 8 samples, `photoreal`. Write `delivery` and `resolution` in every plan |
 | Chapters | 60–90 s each, except that a heavy chapter (crowds, water, lava) stays at 50 s, because wide pictures took 15–18% longer to render than upright ones |
 | Words | 140–150 a minute including pauses: about 700–750 for 5 minutes, 1,120–1,200 for 8. Keep Clyde's normal reading speed, about 182–190, and add about 14 s of pauses a minute before timing the words |
-| Cuts | 6–14 a minute, slower in calm scenes, faster in comedy and action |
-| Camera | Default to [continuous movement](animation-and-collisions.md#move-the-camera-in-every-shot) through each take. Target at least 70% of frames moving across the video (`--profile long`). Requested or previously approved [film style](film-camera.md) retains its 35% target (`--profile long-film`). |
+| Cuts | Plan the pacing of each chapter around its story. Use 6–14 cuts a minute as a reference for the continuous edit. Count hybrid inserts separately. |
+| Camera | Default to [hybrid](hybrid-camera.md) in each chapter (`--profile long-hybrid`). Assess the tracking share by total frames across the joined film. Use `long` for continuous-only and `long-film` for film-only projects when explicitly selected or already approved. |
 | Sound | −14 LUFS. Music 16 LU under the voice as usual |
 | Captions | Current style. The user judges them in Step 9 |
 
@@ -50,7 +50,7 @@ Deleting is permanent, and getting pictures back means rendering again. Give the
 
 ## Steps
 
-- **2–3.** Check the whole script, filler tests included, then record the draft voice, one file per chapter with the same voice and settings. State the credits for the whole film in Step 1. End each chapter on a cut to a new shot inside a pause. Measure each voice with `measure_short.py --profile long`. [Join the voices](#join) so the user can listen straight through.
+- **2–3.** Check the whole script, filler tests included, then record the draft voice, one file per chapter with the same voice and settings. State the credits for the whole film in Step 1. End each chapter on a cut to a new shot inside a pause. Measure each voice with `measure_short.py --profile long-hybrid` by default. [Join the voices](#join) so the user can listen straight through.
 - **Plans.** Write one page per chapter and validate every chapter's plans. Show the script, the joined voice and all the pages in one message and ask for one yes that names every chapter. Save those words in each receipt. Plan the songs for the whole film. Songs never loop, so no cue is longer than its song.
 - **4–8.** Build cast and places once in `shared/`. Each chapter exports only what it uses.
 - **9.** Make each chapter's rough cut, join them, add the film's music and show one movie. Ask for timestamped comments, where it got boring, and whether the captions suit a wide film. Wait for the answer.
@@ -78,10 +78,10 @@ uv run "$K/master_audio.py" --voice 05_output/join-01/voice.wav --words 05_outpu
   --music 03_audio/music.json --sfx 05_output/join-01/sfx.wav \
   --video 05_output/captioned.mp4 --output 05_output/final.wav --target-lufs -14
 uv run "$K/measure_short.py" 05_output/final.mp4 --words 05_output/join-01/words.json \
-  --captions 05_output/captioned.mp4.captions.json --format 16:9 --profile long --out qa/final-measure.json
+  --captions 05_output/captioned.mp4.captions.json --format 16:9 --profile long-hybrid --out qa/final-measure.json
 ```
 
-For film style only, replace `--profile long` with `--profile long-film` in the final measurement. Leave out `--sfx` when there are none. Run `caption_faces.py` on each chapter's own rough cut, because it refuses the joined film. A `--protect` file for the film lists every chapter's boxes, numbered from the film's first frame. Record a chapter again if its reported `voice_lufs` is over 1 LU from the others. For the final-look film, give `master_audio.py` the joined `picture.mp4`.
+For a continuous-only or film-only project, replace `--profile long-hybrid` with `--profile long` or `--profile long-film` respectively. Leave out `--sfx` when there are none. Run `caption_faces.py` on each chapter's own rough cut, because it refuses the joined film. A `--protect` file for the film lists every chapter's boxes, numbered from the film's first frame. Record a chapter again if its reported `voice_lufs` is over 1 LU from the others. For the final-look film, give `master_audio.py` the joined `picture.mp4`.
 
 ## Render and clean up each chapter
 

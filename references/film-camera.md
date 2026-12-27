@@ -1,8 +1,8 @@
 # Film camera
 
-Apply this guide only when the user requests film style or an episode already has film style approved. It copies three film clips the user supplied, measured shot by shot (about 85 shots). For a film-style video this page wins wherever another page disagrees about shots, cuts, lens, focus, blur or light. Story, voice, sound, captions, faces, assets and every check stay as they are.
+For [hybrid](hybrid-camera.md) videos, use the framing, lens, movement and focus guidance here for individual inserts. The whole-film timing, still-shot quota, lighting and blur settings below apply only to film-only projects. It copies three film clips the user supplied, measured shot by shot (about 85 shots). For a film-style video this page wins wherever another page disagrees about shots, cuts, lens, focus, blur or light. Story, voice, sound, captions, faces, assets and every check stay as they are.
 
-New videos default to [continuous long takes](animation-and-collisions.md#move-the-camera-in-every-shot). Fast-cut and ocean are separate options. An episode already in production keeps the style it was approved with, and a 1:1 recreation keeps its source's own shots, cuts, lenses and light.
+New videos default to [hybrid](hybrid-camera.md). Continuous, film, fast-cut and ocean remain available by request. An episode already in production keeps the style it was approved with, and a 1:1 recreation keeps its source's own shots, cuts, lenses and light.
 
 **The idea: aim the camera at one thing and let the acting happen.** The shot ends when that thing is done. The camera stands still unless a move has a job, and it never moves just to look alive.
 
