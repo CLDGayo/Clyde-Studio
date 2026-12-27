@@ -1,8 +1,8 @@
 # Film camera
 
-The default camera, cutting, focus and light for every new video, Short or long form (user, 2026-12-25). It copies three film clips the user supplied, measured shot by shot (about 85 shots). For a film-style video this page wins wherever another page disagrees about shots, cuts, lens, focus, blur or light. Story, voice, sound, captions, faces, assets and every check stay as they are.
+Apply this guide only when the user requests film style or an episode already has film style approved. It copies three film clips the user supplied, measured shot by shot (about 85 shots). For a film-style video this page wins wherever another page disagrees about shots, cuts, lens, focus, blur or light. Story, voice, sound, captions, faces, assets and every check stay as they are.
 
-The user can still name **long-take** (the default before this), **fast-cut** or **ocean**. An episode already in production keeps the style it was approved with, and a 1:1 recreation keeps its source's own shots, cuts, lenses and light.
+New videos default to [continuous long takes](animation-and-collisions.md#move-the-camera-in-every-shot). Fast-cut and ocean are separate options. An episode already in production keeps the style it was approved with, and a 1:1 recreation keeps its source's own shots, cuts, lenses and light.
 
 **The idea: aim the camera at one thing and let the acting happen.** The shot ends when that thing is done. The camera stands still unless a move has a job, and it never moves just to look alive.
 
@@ -102,7 +102,7 @@ console.log(checkPlan(rows, {rooms: {KITCHEN: [[-4, .1, -2], [4, 2.6, 3]]}, soli
 - Staging in Step 11 puts the focus on the Blender cameras, so don't call `set_focus` on them. The Three.js movie shows everything sharp. Tell the user that the soft backgrounds appear in Step 11.
 - Render with `configure_scene(..., motion_blur=False)`. Outside a planned snap or crash-in, if something crosses more than a tenth of the width in a frame, cut or let a near object pass.
 - Pass a crash-in, a snap, or the frame where a steady move stops inside a shot to the motion audit as `--allow-snap START-END`, and a planned empty or frozen frame as `--allow-hold START-END`.
-- Measure with `measure_short.py --profile film`, or `--profile long` for long form.
+- Measure with `measure_short.py --profile film`, or `--profile long-film` for long form.
 
 **Cost.** Steps 6–8 take about two to three times the work of a long-take Short, and each shot adds a scene setup to the render. Reuse setups, keep shots of one place together, and work out benchmark seconds per frame × frames + warm-up seconds × shots. It must stay under 7,200 s.
 

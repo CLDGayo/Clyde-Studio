@@ -117,10 +117,10 @@ uv run "$HOME/.codex/skills/kreelux/scripts/burn_captions.py" take-03/video.mp4 
    ```sh
    uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" 05_output/final.mp4 \
      --words 03_audio/take-02-words.json --captions 05_output/final.mp4.captions.json \
-     --profile film --out qa/final-measure.json
+     --profile continuous --out qa/final-measure.json
    ```
 
-   The profile checks the [settings table](story-and-voice.md#reference-channel-and-settings) targets, unique frames (at least 99%) and audio; each check passes, warns or fails. `colour_label` warns when the file does not say BT.709, which makes some players show other colours. Correct the label without encoding again: `ffmpeg -i in.mp4 -c copy -color_trc bt709 -bsf:v h264_metadata=transfer_characteristics=1 -movflags +faststart out.mp4`. An episode on the long-take, fast-cut or ocean profile passes `--profile reference`, `--profile fast-cut` or `--profile ocean` instead. Episodes started before this profile use their approved profile or `--profile none`.
+   The profile checks the [settings table](story-and-voice.md#reference-channel-and-settings) targets, unique frames (at least 99%) and audio; each check passes, warns or fails. `colour_label` warns when the file does not say BT.709, which makes some players show other colours. Correct the label without encoding again: `ffmpeg -i in.mp4 -c copy -color_trc bt709 -bsf:v h264_metadata=transfer_characteristics=1 -movflags +faststart out.mp4`. For film, fast-cut or ocean, use `--profile film`, `--profile fast-cut` or `--profile ocean` respectively. Keep `--profile reference` for an episode approved with the original narrator-only long-take settings. Episodes started before this profile use their approved profile or `--profile none`.
 
    **Delivery scorecard.** With the final master, captioned encode and existing measurements, confirm speech intelligibility, accent timing, true peak, phone readability and synchronization. Reuse unchanged Step 11 evidence and update affected or pending [scorecard rows](retention-scorecard.md#when-to-score) against the delivery revision. Append the result and evidence to `qa/review_log.md` before preservation. Show the user the editorial score out of 100 and its verdict when complete, otherwise state the assessed points and missing evidence. This does not modify the bound Step 12 record, replace encode checks or require an extra render.
 

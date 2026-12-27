@@ -81,6 +81,15 @@ with TemporaryDirectory() as tmp:
         return grade(v, lo, hi, miss, *w)
     assert g("ocean", "cuts", 44) == g("ocean", "median_shot", 2.533) == "pass" and g("ocean", "cuts", 30) == "warn"
     assert g("reference", "cuts", 44) == g("reference", "median_shot", 2.533) == "fail"
+    # Continuous takes keep the long-take camera checks and the current dialogue allowance.
+    assert g("continuous", "cuts", 15) == g("continuous", "median_shot", 6) == "pass"
+    assert g("continuous", "cuts", 16) == g("continuous", "median_shot", 5.9) == "fail"
+    assert g("continuous", "camera_moving", 0.95) == "pass"
+    assert g("continuous", "camera_moving", 0.949) == "fail"
+    assert g("continuous", "wpm", 149) == g("continuous", "longest_pause", 2.3) == "pass"
+    assert g("long", "camera_moving", 0.70) == "pass"
+    assert g("long", "camera_moving", 0.69) == "warn"
+    assert g("film", "camera_moving", 0.4) == g("long-film", "camera_moving", 0.4) == "pass"
     # A final that lost its audio fails instead of skipping the loudness checks.
     silent = tmp / "silent.mov"
     subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(video), "-an", "-c", "copy", str(silent)], check=True)
@@ -119,7 +128,9 @@ with TemporaryDirectory() as tmp:
     cli = subprocess.run([sys.executable, str(SCRIPTS / "measure_short.py"), str(video), "--out", str(out)],
                          capture_output=True)
     assert cli.returncode == 1 and json.loads(out.read_text())["tool"] == "kreelux.measure_short"
+    assert json.loads(out.read_text())["profile"] == "continuous"
     only = measure(words=words)
+    assert only["profile"] == "continuous"
     assert {c["id"] for c in only["checks"]} == {"wpm", "pauses", "longest_pause"} and "fps" not in only["metrics"]
     # 198 wpm (21 words in 6.35 s) with a 1.42 s signature gap: ocean passes, the reference profile fails both.
     fast_words = tmp / "fast-words.json"

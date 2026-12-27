@@ -47,7 +47,7 @@ Open each step with its number, what you will do, and what the user receives. Re
 
 **Music has a point of view.** For every new Short [choose songs for what each scene means](references/scene-music.md). Decide what the music should say before opening the YouTube Audio Library, compare different answers and turn songs down. A matching beat, mood tag or popularity rank is never the reason. Plan it after Step 3, build it at the start of Step 4 and play it in Step 9. On a jump or resume with no music, or with a bed the user has not approved, do this before the next review or export and let the user hear it first. Never synthesise, generate or loop music. Approved episodes and 1:1 recreations keep their sound.
 
-**Film camera.** Every new video, Short or long form, uses the [film camera guide](references/film-camera.md) for its shots, cuts, lenses, focus and light: many short shots, about a third of them completely still, soft foreground, warm light from the side. Read it before the plans in Steps 4–8 and before Steps 7, 8 and 11. Where another page disagrees about the camera, this guide wins. The user can name long-take, fast-cut or ocean instead, an approved episode keeps its own style, and a 1:1 recreation keeps its source's shots, cuts and light.
+**Continuous camera by default.** Use [moving long takes](references/animation-and-collisions.md#move-the-camera-in-every-shot) for new Shorts and [long-form videos](references/long-form.md), including delegated goals. Plan one smooth Three.js camera path per take in the joint Steps 4–8 plan. Follow the action through successive cues without stopping or cutting to inserts. Check movement in Steps 7–8, preserve it through Blender finishing and measure the final cut. Use [film style](references/film-camera.md), fast-cut or ocean only when requested or already approved. Keep the approved camera style of existing episodes and match the source camera in a 1:1 recreation.
 
 **New Shorts start in Three.js.** [Build models and animate in Three.js](references/three-animation.md) from Step 4 through the full review in Step 9 and all repairs in Step 10. Keep editable Three.js source for all new characters, wardrobe, environments, props, camera paths, effects and performance. Show actual Three.js views in Steps 5–7 and deliver the full Three.js movie in Step 9. A package install, bindings JSON or a viewer of a newly modeled Blender set cannot satisfy these steps. Name the tool used and link the source and view when presenting evidence.
 
@@ -170,7 +170,7 @@ Apply the [format choice](references/story-formats.md#choose-the-format) to the 
 
 **Show a short critique alongside each pitch before selection.** Name its strongest moment, its biggest storytelling risk and one concrete improvement. Recommend the strongest idea in a batch and explain why. For a supplied premise, critique it directly and preserve the user's choice.
 
-For the chosen idea, record the format and its promise in the existing beat table. Show the first visible consequence, what Clyde cares about, the question, the early clue, what changes its meaning, the time for Clyde to act and the changed last image. Show how the beat table addresses the main critique. Confirm the beat table, premise and settings together before scripting, with one line on the season, any holiday and the outfits, and [the voice with its credit limit](references/whole-story-plan.md#1-settle-the-voice-in-step-1). After that yes the next stop is the whole story plan. A later change of theme reworks every plan. Keep the film default unless the user names long-take, fast-cut or ocean.
+For the chosen idea, record the format and its promise in the existing beat table. Show the first visible consequence, what Clyde cares about, the question, the early clue, what changes its meaning, the time for Clyde to act and the changed last image. Show how the beat table addresses the main critique. Confirm the beat table, premise and settings together before scripting, with one line on the season, any holiday and the outfits, and [the voice with its credit limit](references/whole-story-plan.md#1-settle-the-voice-in-step-1). After that yes the next stop is the whole story plan. A later change of theme reworks every plan. Default to continuous long takes unless the user selects film, fast-cut or ocean.
 
 ### Step 2 — Write and Audit the Script
 
@@ -220,7 +220,7 @@ Confirm [Creator Store searches](references/creator-store.md) for missing sets, 
 
 ### Step 7 — Stage Cameras and Lighting in Three.js
 
-Read [Three.js Checkpoint 1](references/three-animation.md#checkpoint-1-in-threejs) and the approved `07_lighting_camera_fx_plan.md`.
+Read [Three.js Checkpoint 1](references/three-animation.md#checkpoint-1-in-threejs) and the approved `07_lighting_camera_fx_plan.md`. For continuous takes, check that the camera moves smoothly from the first frame to the last, including through dialogue and reactions.
 
 > I’ll stage the camera moves, lighting and effects in Three.js and show the Checkpoint 1 views.
 

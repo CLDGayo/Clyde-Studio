@@ -6,8 +6,9 @@
 
     uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" final.mp4 \
       [--words 03_audio/take-words.json] [--captions final.mp4.captions.json] \
-      [--profile reference|fast-cut|ocean|long|none] [--format 9:16|16:9|1:1|3:4|native] [--fps 24|60] [--out report.json]
+      [--profile continuous|reference|film|fast-cut|ocean|long|long-film|none] [--format 9:16|16:9|1:1|3:4|native] [--fps 24|60] [--out report.json]
 
+The default is continuous long takes with the current narration and dialogue ranges.
 Without VIDEO it measures only the narration in --words (the Step 3 voice check).
 Picture: format, identical frames, cuts (ffmpeg scene scores or masked luma with protected captions), shot lengths, cuts on
 sentence starts, camera-moving fraction (optical flow on a 270 px wide grey proxy
@@ -108,7 +109,7 @@ PROFILES = {
     ],
     "long": [  # references/long-form.md. Pace comes from one 9-minute video without audience data, so it only warns.
         ("cuts_per_min", "cuts_per_min", 6, 14, "warn"),
-        ("camera_moving", "camera_moving_fraction", 0.35, None, "warn"),
+        ("camera_moving", "camera_moving_fraction", 0.70, None, "warn"),
         ("unique_frames", "unique_fraction", 0.97, None, "fail"),
         ("pops", "pops", None, 0, "warn"),
         ("frozen_tails", "frozen_tails", None, 0, "warn"),
@@ -123,18 +124,31 @@ PROFILES = {
     ],
     "none": [],
 }
-# references/film-camera.md: the long-take length and sound, cut like the studied clips (17-18 cuts a minute,
-# camera moving in 47-74% of frames). The voice range is wider: our best-watched Short is talk-led, 149 wpm with 54
-# pauses, the longest 2.3 s (references/first-45-seconds.md).
+# Keep the original reference rules for previously approved narrator-led episodes.
+# Dialogue can include reaction pauses in both continuous and film-style Shorts.
+DEFAULT_PROFILE = "continuous"
+SHORT_VOICE = [
+    ("wpm", "wpm", 145, 195, "fail"),
+    ("pauses", "pauses_over_0_4s", None, 60, "warn"),
+    ("longest_pause", "longest_pause_s", None, 2.5, "fail"),
+]
+VOICE_IDS = {rule[0] for rule in SHORT_VOICE}
+PROFILES[DEFAULT_PROFILE] = [rule for rule in PROFILES["reference"] if rule[0] not in VOICE_IDS] + SHORT_VOICE
+
+# Film-style long videos retain their original movement target.
+PROFILES["long-film"] = [
+    ("camera_moving", "camera_moving_fraction", 0.35, None, "warn") if rule[0] == "camera_moving" else rule
+    for rule in PROFILES["long"]
+]
+# Optional short-shot pacing from references/film-camera.md.
 PROFILES["film"] = [
     ("cuts_per_min", "cuts_per_min", 14, 24, "fail", (11, 28)),
     ("median_shot", "median_shot_s", 1.9, 3.2, "fail", (1.6, 4.0)),
     ("camera_moving", "camera_moving_fraction", 0.35, 0.85, "warn"),
     ("unique_frames", "unique_fraction", 0.99, None, "fail", (0.96, None)),  # a still, empty frame may wait for someone
-    *(r for r in PROFILES["reference"] if r[0] not in {"cuts", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving", "unique_frames", "wpm", "pauses", "longest_pause"}),
-    ("wpm", "wpm", 145, 195, "fail"),
-    ("pauses", "pauses_over_0_4s", None, 60, "warn"),
-    ("longest_pause", "longest_pause_s", None, 2.5, "fail"),
+    *(r for r in PROFILES["reference"] if r[0] not in VOICE_IDS
+      and r[0] not in {"cuts", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving", "unique_frames"}),
+    *SHORT_VOICE,
 ]
 
 
@@ -451,7 +465,7 @@ def grade(value, lo, hi, miss, warn=None):
     return "warn" if warn and inside(*warn) else miss
 
 
-def measure(video=None, *, words=None, captions=None, profile="reference", delivery=None, fps=None):
+def measure(video=None, *, words=None, captions=None, profile=DEFAULT_PROFILE, delivery=None, fps=None):
     if profile not in PROFILES:
         raise ValueError(f"Unknown profile {profile!r}; use one of {', '.join(PROFILES)}.")
     if video is None and words is None:
@@ -514,7 +528,7 @@ def main():
     parser.add_argument("video", type=Path, nargs="?")
     parser.add_argument("--words", type=Path, help="aligner JSON rows with word, start and end")
     parser.add_argument("--captions", type=Path, help="burn_captions sidecar <output>.captions.json")
-    parser.add_argument("--profile", default="reference", choices=list(PROFILES))
+    parser.add_argument("--profile", default=DEFAULT_PROFILE, choices=list(PROFILES))
     parser.add_argument("--format", dest="delivery", choices=RASTERS, help="strict delivery raster, independent of pace")
     parser.add_argument("--fps", type=int, choices=RATES, help="strict frame rate, default 60 for native and 24 otherwise")
     parser.add_argument("--out", type=Path, help="write the JSON report here")

@@ -15,7 +15,7 @@ A long film is made as Short-sized chapters and joined without re-encoding. A fa
 | Chapters | 60–90 s each, except that a heavy chapter (crowds, water, lava) stays at 50 s, because wide pictures took 15–18% longer to render than upright ones |
 | Words | 140–150 a minute including pauses: about 700–750 for 5 minutes, 1,120–1,200 for 8. Keep Clyde's normal reading speed, about 182–190, and add about 14 s of pauses a minute before timing the words |
 | Cuts | 6–14 a minute, slower in calm scenes, faster in comedy and action |
-| Camera | [Film style](film-camera.md): shot sizes, still shots, focus and light as in a Short, moving in at least 35% of frames. A film approved before 2026-12-25, or one where the user names long-take, keeps its moving camera (at least 70% of frames; the tool only warns under 35%, so read its `camera_moving` number) |
+| Camera | Default to [continuous movement](animation-and-collisions.md#move-the-camera-in-every-shot) through each take. Target at least 70% of frames moving across the video (`--profile long`). Requested or previously approved [film style](film-camera.md) retains its 35% target (`--profile long-film`). |
 | Sound | −14 LUFS. Music 16 LU under the voice as usual |
 | Captions | Current style. The user judges them in Step 9 |
 
@@ -81,7 +81,7 @@ uv run "$K/measure_short.py" 05_output/final.mp4 --words 05_output/join-01/words
   --captions 05_output/captioned.mp4.captions.json --format 16:9 --profile long --out qa/final-measure.json
 ```
 
-Leave out `--sfx` when there are none. Run `caption_faces.py` on each chapter's own rough cut, because it refuses the joined film. A `--protect` file for the film lists every chapter's boxes, numbered from the film's first frame. Record a chapter again if its reported `voice_lufs` is over 1 LU from the others. For the final-look film, give `master_audio.py` the joined `picture.mp4`.
+For film style only, replace `--profile long` with `--profile long-film` in the final measurement. Leave out `--sfx` when there are none. Run `caption_faces.py` on each chapter's own rough cut, because it refuses the joined film. A `--protect` file for the film lists every chapter's boxes, numbered from the film's first frame. Record a chapter again if its reported `voice_lufs` is over 1 LU from the others. For the final-look film, give `master_audio.py` the joined `picture.mp4`.
 
 ## Render and clean up each chapter
 
