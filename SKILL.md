@@ -79,28 +79,28 @@ In Codex, use these approved targets at each step, phase change, direct jump or 
 
 | Step | Work | Model ID | Reasoning effort |
 |---|---|---|---|
-| 1 | Story research and ideas | `gpt-6.3-astra` | `high` |
-| 2 | Script and retention audit | `gpt-6.3-astra` | `high` |
-| 3 | Narration and word alignment | `gpt-6.2-sol` | `medium` |
-| After 3 | Plan Steps 4–8 together in Plan Mode | `gpt-6.3-astra` | `xhigh` |
-| 4 | Three.js project setup | `gpt-6-luna` | `medium` |
-| 5 | Cast, faces and rigging | `gpt-6.2-sol` | `high` |
-| 6 | World and props | `gpt-6.2-sol` | `high` |
-| 7 | Cameras, lighting and staging | `gpt-6.3-astra` | `high` |
-| 8 | Direct full-cut animation | `gpt-6.3-astra` | `xhigh` |
-| 8 | Four animation script writers | `gpt-6.2-sol` | `high` |
-| 8 | Integration and continuity | `gpt-6.3-astra` | `high` |
-| 9 | Full Three.js preview and visual inspection | `gpt-6.1-terra` | `high` |
-| 10 | Three.js repairs and verification | `gpt-6.2-sol` | `high` |
+| 1 | Story research and ideas | `gpt-6.3-astra` | `ultra` |
+| 2 | Script and retention audit | `gpt-6.3-astra` | `ultra` |
+| 3 | Narration and word alignment | `gpt-6.3-astra` | `ultra` |
+| After 3 | Plan Steps 4–8 together in Plan Mode | `gpt-6.3-astra` | `ultra` |
+| 4 | Three.js project setup | `gpt-6.3-astra` | `ultra` |
+| 5 | Cast, faces and rigging | `gpt-6.3-astra` | `ultra` |
+| 6 | World and props | `gpt-6.3-astra` | `ultra` |
+| 7 | Cameras, lighting and staging | `gpt-6.3-astra` | `ultra` |
+| 8 | Direct full-cut animation | `gpt-6.3-astra` | `ultra` |
+| 8 | Four animation script writers | `gpt-6.3-astra` | `ultra` |
+| 8 | Integration and continuity | `gpt-6.3-astra` | `ultra` |
+| 9 | Full Three.js preview and visual inspection | `gpt-6.3-astra` | `ultra` |
+| 10 | Three.js repairs and verification | `gpt-6.3-astra` | `ultra` |
 | 11 | Blender finishing and transfer verification | `gpt-6.2-sol` | `high` |
 | 12 | Production review and skill improvement | `gpt-6.3-astra` | `high` |
 | 13 | Render supervision and export | `gpt-6-luna` | `medium` |
 | 14 | Upload and visibility | `gpt-6.1-terra` | `medium` |
 | 15 | Archive and restore verification | `gpt-6-luna` | `low` |
 
-**Apply and verify.** Check the available controls for the relevant session or agent. Set `model` and `reasoning_effort` explicitly where supported. Verify the effective selection before claiming a switch. Agent availability alone cannot confirm the main chat's model. If a target or switch is unavailable, state the limitation and exact manual selection, then continue with the current authorized session where capable. Keep the current coordinator, approvals and completed work. Use `max` or `ultra` only for a specific problem that persists at lower effort after checking inputs and tools. Return to the table when it is resolved.
+**Apply and verify.** Check the available controls for the relevant session or agent. Set `model` and `reasoning_effort` explicitly where supported. Verify the effective selection before claiming a switch. Agent availability alone cannot confirm the main chat's model. If a target or switch is unavailable, state the limitation and exact manual selection, then continue with the current authorized session where capable. Keep the current coordinator, approvals and completed work. Use GPT-6.3 Astra Ultra for Steps 1–10, including integrated planning and all delegated work in those steps. For Steps 11–15, use `max` or `ultra` only for a specific problem that persists at lower effort after checking inputs and tools. Return to the table when it is resolved.
 
-**Step 8 in Codex.** After Checkpoint 1, the director divides the approved animation plan into four non-overlapping shot groups with shared timing, rig bindings and boundary poses. Run four Sol writers in parallel where supported and authorized, in waves if needed. Each writer edits only its assigned Three.js shot scripts. If delegation is unavailable, work through the same groups locally. On resume, skip completed work. The coordinator integrates the groups, checks continuity and exports one playable cut. Log visual defects and show the whole movie in Step 9 before repairs. A model change never resets the two-round Step 10 limit. Keep Blender, manifests, review evidence, the ledger, uploads and archiving with the coordinator. No parallel agents during benchmarks or rendering.
+**Step 8 in Codex.** After Checkpoint 1, the director divides the approved animation plan into four non-overlapping shot groups with shared timing, rig bindings and boundary poses. Run four GPT-6.3 Astra Ultra writers in parallel where supported and authorized, in waves if needed. Each writer edits only its assigned Three.js shot scripts. If delegation is unavailable, work through the same groups locally. On resume, skip completed work. The coordinator integrates the groups, checks continuity and exports one playable cut. Log visual defects and show the whole movie in Step 9 before repairs. A model change never resets the two-round Step 10 limit. Keep Blender, manifests, review evidence, the ledger, uploads and archiving with the coordinator. No parallel agents during benchmarks or rendering.
 
 ## Claude Code desktop only
 
