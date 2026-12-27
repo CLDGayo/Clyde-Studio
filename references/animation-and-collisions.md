@@ -166,7 +166,7 @@ The helper evaluates each unique sample once, adding shot and contact or view wi
 
 After Checkpoint 1, work through the complete approved timeline. Give every shot its planned acting, locomotion, expressions, camera action, prop interaction and background motion. Check off shot ID, range, active camera and visible cue result as each is keyed. Save progress at shot boundaries. A static placeholder, missing ending or repeated test clip cannot stand in for an unanimated beat.
 
-For a Three.js take, [export one full clip and show the movie](three-animation.md#show-the-movie-first) before staging any motion in Blender. Keep the original JS, clip, player, manifest, frames and user response together.
+For a Three.js take, [export one full clip and show the movie](three-animation.md#show-the-movie-first) before staging any motion in Blender. Keep the original JS, clip, player, manifest, frames and the personal or [delegated review](goal-review.md) together.
 
 Apply the shot guards below while creating the motion. Record observed defects once and continue. Only restore prerequisites needed to animate or generate a playable movie, such as a broken rig binding, missing camera route or render crash. A visible slide, grip miss, collision, framing problem or failed quality diagnostic goes to Step 10. Continue independent shots even when a technical blocker affects one.
 

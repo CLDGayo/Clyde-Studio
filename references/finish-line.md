@@ -2,7 +2,7 @@
 
 Steps 10, 11 and 13 use this page. Strict certification in [the audit guide](prepreview-audit.md#run-the-gates) stays for episodes animated in Blender: a Three.js cut has no hand bones, per-location collections or cue witnesses for it to read. Where an approved plan for a Three.js cut asks for strict certification or `prepreview_audit.py`, this page replaces it.
 
-**One question decides: can a viewer see it on a phone at normal speed?** A visible problem stops the Short. Everything else is written down and never costs a repair round.
+**One question decides: can a viewer see it on a phone at normal speed?** A visible problem needs a fix or a recorded decision under the applicable review policy. Everything else is written down and never costs a repair round.
 
 ## Sort what was found
 
@@ -14,7 +14,9 @@ A reviewer who did not animate the cut decides. They watch the whole movie at no
 
 ## After round two, ask once
 
-Cut a short clip of every visible problem left, about two seconds either side, from the current movie. Show all the clips in one message, each with its timecode and one plain sentence, and ask for each: **fix or ship?** Save the user's words in `qa/review_log.md`.
+**New goals.** Use [delegated review](goal-review.md#after-two-rounds) unless this decision was reserved. Preserve a clip and timecode for each remaining issue. After both rounds accept only documented minor issues, disclose them and continue. Stop for blockers. Record [the delegated evidence](goal-review.md#record-the-decision) on the current preview. No third pass.
+
+**Personal decisions.** Cut a short clip of every visible problem left, about two seconds either side, from the current movie. Show all the clips in one message, each with its timecode and one plain sentence, and ask for each: **fix or ship?** Save the user's words in `qa/review_log.md`.
 
 - **Ship** closes it. Never raise it again unless a later version makes it look worse.
 - **Fix** is a pass the user directed. Log it separately, repair only what they named and return here.

@@ -2,7 +2,7 @@
 
 ## Choose the format
 
-Use the [Step 1 question](../SKILL.md#step-1--study-sensblox-and-choose-the-story) and wait for the user’s choice before drafting. Reuse a choice already given for this run. A count, topic, premise, camera angle or aspect ratio alone leaves the story format open. Accept a number from the menu, a name, a custom structure, a mix or “Choose for me.”
+For a [delegated goal](goal-review.md) with no requested format and no reservation, apply “Choose for me.” For a personal choice use the [Step 1 question](../SKILL.md#step-1--study-sensblox-and-choose-the-story) and wait for the user’s choice before drafting. Reuse a choice already given for this run. A count, topic, premise, camera angle or aspect ratio alone leaves the story format open. Accept a number from the menu, a name, a custom structure, a mix or “Choose for me.”
 
 Choose what the viewer wants to find out before writing the title. Keep Clyde as the first-person lead. Give him a reason to care, a clue he can use and a decision with a consequence we can see. Keep the [SensBlox comparison, timing and originality checks](story-and-voice.md#study-the-stories). The examples below illustrate the method. Generate fresh premises.
 

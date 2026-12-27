@@ -11,6 +11,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import finish_gate  # noqa: E402
+from prepreview_repair import RepairLimitReached, reserve_round  # noqa: E402
 
 
 def sha(path):
@@ -107,6 +108,63 @@ class FinishGate(unittest.TestCase):
             row = dict(shot="S02", code=code, object="Porch", start=13, end=14, visible=False, note="Quick.")
             self.blocked(f"S02 f13-14 {code}", findings=[row])
             finish_gate.check(self.save(findings=[{**row, "visible": True, "decision": "ship", "user": "ok", "clip": "clip.mp4"}]))
+
+    def test_goal_review_after_two_rounds_accepts_only_documented_minor_findings(self):
+        goal = dict(goal="Test goal through Step 13", reviewer="Kreelux reviewer",
+                    reviewed_digest=sha(self.root / "video.mp4"), reason="Checked the full cut and sheet.")
+        minor = dict(shot="S02", code="GESTURE", object="Mom", start=14, end=16, visible=True,
+                     note="Brief hand wobble", decision="ship", approved_by="goal", severity="minor",
+                     reason="The hand still points at the right door.", clip="clip.mp4",
+                     clip_sha256=sha(self.root / "clip.mp4"))
+        opts = dict(goal_review=goal, findings=[minor])
+        self.blocked("two repair rounds", **opts)
+        ledger = self.root / "qa" / "repair-attempts.sqlite3"
+        self.assertFalse(ledger.exists())
+        ledger.parent.mkdir()
+        for n in (1, 2):
+            self.assertEqual(reserve_round(ledger, {"S02": ["GESTURE"]}, review="Checkpoint 2 goal review"), n)
+            if n == 1:
+                self.blocked("two repair rounds", **opts)
+        with self.assertRaises(RepairLimitReached):
+            reserve_round(ledger, {"S02": ["OTHER"]}, review="Resume")
+        self.assertEqual(finish_gate.check(self.save(**opts))["shipped"], [minor])
+        self.blocked("goal", findings=[minor])
+        self.blocked("goal", goal_review={**goal, "reviewed_digest": "0"*64}, findings=[minor])
+        for change in (dict(severity="blocker"), dict(reason=" "), dict(user="ship"),
+                       dict(approved_by="goall", user="ship"),
+                       dict(clip_sha256="other"), dict(clip="missing"), dict(reserved=True),
+                       dict(shot="S0?"), dict(object="M[oa]m"), dict(end=25),
+                       *(dict(code=code) for code in finish_gate.KEPT)):
+            with self.subTest(change=change):
+                self.blocked("goal|exact shot|clip", goal_review=goal, findings=[{**minor, **change}])
+        self.blocked("earlier preview", watched="old", **opts)
+        (self.root / "clip.mp4").write_bytes(b"replaced")
+        self.blocked("clip", **opts)
+
+    def test_goal_uses_two_rounds_for_whole_film_only(self):
+        film = self.root / "Sunrise"
+        (film / "shared").mkdir(parents=True)
+        (film / "qa").mkdir()
+        ledger = film / "qa" / "repair-attempts.sqlite3"
+        for n in (1, 2):
+            chapter = film / f"Sunrise - Chapter {n}"
+            (chapter / "qa").mkdir(parents=True)
+            reserve_round(ledger, {f"{n}/S02": ["GESTURE"]}, review="Full film review")
+            reserve_round(chapter / "qa" / ledger.name, {"S02": ["GESTURE"]}, review="Chapter evidence")
+        for name in ("Sunrise - Chapter 1", "Sunrise - Chapter 2", "Another - Chapter 1"):
+            root = film / name / "04_three" / "take-02"
+            _, save = write_case(root)
+            goal = dict(goal="Long film", reviewer="Kreelux", reason="Reviewed film and chapter",
+                        reviewed_digest=sha(root / "video.mp4"))
+            row = dict(shot="S02", code="GESTURE", object="Mom", start=14, end=16, visible=True,
+                       note="Brief wobble", decision="ship", approved_by="goal", severity="minor",
+                       reason="Pose still reads", clip="clip.mp4", clip_sha256=sha(root / "clip.mp4"))
+            path = save(goal_review=goal, findings=[row])
+            if name.startswith("Another"):
+                with self.assertRaisesRegex(finish_gate.FinishBlocked, "two repair rounds"):
+                    finish_gate.check(path)
+            else:
+                self.assertEqual(finish_gate.check(path)["shipped"], [row])
 
     def test_evidence_must_match_the_saved_file(self):
         for name, fields, pattern in (

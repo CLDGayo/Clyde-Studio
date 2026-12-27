@@ -1,5 +1,7 @@
 # One whole story plan
 
+For [delegated goals](goal-review.md), resolve the production choices below, show the complete plan, [record the delegated approval](goal-review.md#record-the-decision) and proceed. Keep personal reservations and the user's actual credit and download limits. No implied spending. Follow the goal planning fallback when a manual switch would otherwise interrupt work.
+
 For every new video, Short or long form. Once the user picks the story, Step 2, Step 3 and the plans for Steps 4–8 are one planning stage with **one approval at its end** (user, 2026-12-26). The step numbers stay the same.
 
 An episode already in production keeps its approvals and carries on from where it is. If the user already approved a script or a voice, or asked to approve them separately, keep to that. Never change words they approved while planning: solve it with staging or a silence, or ask. The one approval then covers only what is still open, so leave the rest out of the question.
@@ -86,7 +88,7 @@ Save `03_plans/Whole story plan.md` for the user, not for a machine: plain words
 
 `validate_continuity.py` compares the **Words** lines with the script and stops at the first difference, so put no speaker names there. The approval is tied to this page as well as the five plans. Check the page against the plans last. If they disagree, fix whichever is wrong before showing it.
 
-Send one message: the page, the voice to listen to with any failed voice check they must accept, the five titles with your pick, the audit verdict and script score in one line each, the first 45 seconds answers, the song downloads, credits used, and the five technical plans as optional reading. Put a short scene list in the message itself, because the user may be on a phone. End with one question:
+Send one message: the page, the voice to listen to with any failed voice check they must accept, the five titles with your pick, the audit verdict and script score in one line each, the first 45 seconds answers, the song downloads, credits used, and the five technical plans as optional reading. Put a short scene list in the message itself, because the user may be on a phone. For personal approval, end with this question.
 
 > Do you approve the whole plan: script, voice (the natural one, unless you say the higher one), title, plans and song downloads? You can also say what to change.
 

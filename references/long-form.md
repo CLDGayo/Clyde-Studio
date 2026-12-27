@@ -1,5 +1,7 @@
 # Long form
 
+For [delegated goals](goal-review.md) keep the same film-wide checkpoints. Review the joined movie, sound and captions, log one film decision and continue without a personal reply unless reserved. Bind each chapter to its own validated hashes using the same goal reference. Never attribute these decisions to the user.
+
 Only for a run whose Step 1 answer is long form. The user's standing choices still apply: Three.js builds, animates and fixes; Blender only finishes and renders; Clyde leads; music by taste; title and tags only; no live preview. A supplied source is [followed as given](story-and-voice.md#follow-what-the-user-gives-you) and may keep more of its own length.
 
 A long film is made as Short-sized chapters and joined without re-encoding. A failure or a fix then costs one chapter, not the film.
@@ -44,7 +46,7 @@ Deleting is permanent, and getting pictures back means rendering again. Give the
 
 **Once for the film:** story and chapter table with the voice and its credit limit, the [whole film plan](whole-story-plan.md), cast, places, Checkpoint 1, the rough film, the final-look film with one climax sheet, captions, sound, upload and archive. Never add an approval per chapter.
 
-**Once per chapter:** narration file and word times, five plans and receipt, take, GLB under 380 MB, finish file, Step 12 record and render. A chapter counts as its own cut with its own repair ledger. The film gets two repair rounds. Record a round in the ledger of every chapter it touches.
+**Once per chapter:** narration file and word times, five plans and receipt, take, GLB under 380 MB, finish file, Step 12 record and render. A chapter counts as its own cut with its own repair ledger. The film gets two repair rounds. Record a round in the ledger of every chapter it touches. For new goals first reserve the batch once in the film’s `qa/repair-attempts.sqlite3` with chapter-qualified shots. The film ledger sets the cap even if the two rounds touch different chapters. Preserve previous consumption on resume.
 
 ## Steps
 

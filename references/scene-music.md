@@ -130,7 +130,7 @@ uv run "$K/master_audio.py" --voice 03_audio/take.wav --words 03_audio/take-word
 
 List the songs by time with their reasons. Say that you could not listen, and point out your least certain moment. Music changes join the Step 10 batch and use no picture repair round. Save a changed mix and copy under the next number and send that copy with your next message. Use the newest mix in Steps 11 and 13.
 
-After the user responds, add to `music-taste.md`: date, episode, song, scene, their exact words and what they may mean. One reaction is a clue about one song in one scene, not a rule. No comment is not approval. Never copy that file into this skill, which is public.
+For a [delegated goal](goal-review.md), assess the authorized mix and continue. Keep that assessment in the review log. Never use it as personal taste, listening history or permission to download. Only after the user responds, add to `music-taste.md`: date, episode, song, scene, their exact words and what they may mean. One reaction is a clue about one song in one scene, not a rule. No comment is not approval. Never copy that file into this skill, which is public.
 
 ## Swap the music on a finished video
 

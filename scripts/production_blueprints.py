@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the post-narration plans and record explicit user approval."""
+"""Validate post-narration plans and record a personal or delegated approval."""
 
 import argparse
 import hashlib
@@ -264,13 +264,29 @@ def inspect_blueprints(plans_dir, script, narration, words, fps=24):
     return {**bundle, "reviewed_digest": hashlib.sha256(snapshot.encode("utf-8")).hexdigest()}
 
 
-def approve_blueprints(plans_dir, script, narration, words, fps=24, *, reviewed_digest):
-    """Write or refresh a receipt only after the user explicitly approves the five plans."""
+def validate_goal_review(record, reviewed_digest):
+    """Check a delegated decision against the reviewed artifact. The coordinator checks goal authority."""
+    fields = {"goal", "reviewer", "reason", "reviewed_digest"}
+    if (not isinstance(record, dict) or set(record) != fields
+            or any(not isinstance(value, str) or not value.strip() for value in record.values())):
+        raise ValueError("Goal review requires exactly goal, reviewer, reason and reviewed_digest as nonempty strings.")
+    if re.search(r"\b(user|human|reserved)\b", record["reviewer"].replace("_", " "), re.IGNORECASE):
+        raise ValueError("Goal review must identify a delegated reviewer. Keep personal decisions separate.")
+    if not _is_digest(reviewed_digest) or record["reviewed_digest"] != reviewed_digest:
+        raise ValueError("Goal review does not match the reviewed digest.")
+
+
+def approve_blueprints(plans_dir, script, narration, words, fps=24, *, reviewed_digest,
+                       approved_by="user", goal_review=None):
+    """Record the reviewed bundle with the named approval source."""
     folder = Path(plans_dir).expanduser().resolve()
     receipt = inspect_blueprints(folder, script, narration, words, fps)
     if receipt["reviewed_digest"] != reviewed_digest:
         raise ValueError("The blueprint bundle differs from the reviewed digest. Share the revised plans before recording approval.")
-    receipt["approved_by"] = "user"
+    receipt["approved_by"] = approved_by
+    if goal_review is not None:
+        receipt["goal_review"] = goal_review
+    _check_receipt_schema(receipt, folder / RECEIPT_NAME)
     target = folder / RECEIPT_NAME
     with NamedTemporaryFile(mode="w", encoding="utf-8", dir=folder, delete=False) as temp:
         temporary_path = Path(temp.name)
@@ -290,9 +306,15 @@ def _is_digest(value):
 
 def _check_receipt_schema(data, path):
     if (not isinstance(data, dict) or type(data.get("schema_version")) is not int
-            or data["schema_version"] != SCHEMA_VERSION or data.get("approved_by") != "user"
+            or data["schema_version"] != SCHEMA_VERSION or data.get("approved_by") not in ("user", "goal")
             or not _is_digest(data.get("reviewed_digest"))):
-        raise ValueError(f"Invalid user approval receipt: {path}")
+        raise ValueError(f"Invalid blueprint approval receipt: {path}")
+    if data["approved_by"] == "goal":
+        if "user" in data or "reserved" in data:
+            raise ValueError(f"Goal approval cannot include a personal or reserved decision: {path}")
+        validate_goal_review(data.get("goal_review"), data["reviewed_digest"])
+    elif "goal_review" in data:
+        raise ValueError(f"User approval cannot include a delegated goal review: {path}")
     fps = data.get("fps")
     frame_count = data.get("frame_count")
     duration = data.get("duration_seconds")
@@ -364,9 +386,10 @@ def main():
         command.add_argument("--words", required=True, type=Path)
         command.add_argument("--fps", default=24)
         if name == "approve":
-            command.add_argument("--approved-by", choices=("user",), required=True,
-                                 help="Record approval only after the user explicitly grants it")
-            command.add_argument("--reviewed-digest", required=True, help="Use the digest shown by validate before user review")
+            command.add_argument("--approved-by", choices=("user", "goal"), required=True,
+                                 help="Name the approval source for the reviewed plans")
+            command.add_argument("--goal-review", type=Path, help="JSON evidence required only for delegated approval")
+            command.add_argument("--reviewed-digest", required=True, help="Use the digest shown by validate before review")
     commands.add_parser("verify").add_argument("--receipt", required=True, type=Path)
     args = parser.parse_args()
     try:
@@ -376,8 +399,12 @@ def main():
             validated = inspect_blueprints(args.plans_dir, args.script, args.audio, args.words, args.fps)
             print(json.dumps(validated, indent=2, ensure_ascii=False))
         else:
+            if (args.approved_by == "goal") != (args.goal_review is not None):
+                parser.error("Supply --goal-review exactly when using --approved-by goal")
+            record = _read_json(_require_file(args.goal_review)) if args.goal_review is not None else None
             print(approve_blueprints(args.plans_dir, args.script, args.audio, args.words, args.fps,
-                                     reviewed_digest=args.reviewed_digest))
+                                     reviewed_digest=args.reviewed_digest, approved_by=args.approved_by,
+                                     goal_review=record))
     except (ValueError, OSError) as error:
         parser.exit(1, f"Blueprint gate blocked: {error}\n")
 

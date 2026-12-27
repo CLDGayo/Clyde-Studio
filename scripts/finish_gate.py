@@ -17,15 +17,16 @@ The review names the evidence for one saved finishing file, with paths relative 
    "note": "the cup floats off her hand", "clip": "clips/s04.mp4", "decision": "ship", "user": "ship it, 2026-12-22"}]}
 
 "object" may be a list. An invisible family may use * patterns in "shot" and "object". A visible problem names its exact
-shot, objects and frames, and blocks until it is fixed in Three.js or the user has seen its clip and said to ship it.
-The KEPT checks always count as visible.
+shot, objects and frames. Personal acceptance requires the user's words. For delegated goals see references/goal-review.md.
+The KEPT checks always count as visible and cannot be waived by a goal reviewer.
 """
 
 import argparse
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from production_blueprints import _read_json as read_json, _sha256 as file_sha256
+from prepreview_repair import rounds_exhausted
+from production_blueprints import _read_json as read_json, _sha256 as file_sha256, validate_goal_review
 from three_workprint import inputs
 
 # These caught real mistakes nobody had seen, so a reviewer cannot wave them through as invisible.
@@ -99,23 +100,65 @@ def _malformed(row, shots):
     bounded = all(type(row.get(k)) is int for k in ("start", "end")) and row["start"] <= row["end"]
     if not bounded and (row["visible"] or "*" in _patterns(row) or "start" in row or "end" in row):
         return f"{label} needs its start and end frames"
-    if row["visible"] and any("*" in name for name in (row["shot"], *_patterns(row))):
+    if row["visible"] and any(c in name for name in (row["shot"], *_patterns(row)) for c in "*?["):
         return f"{label} is visible: name its exact shot and objects"
     if not any(fnmatchcase(shot, row["shot"]) for shot in shots):
         return f"{label} matches no shot in the take"
     return None
 
 
-def _still_open(row, base):
+def _ledger(take_path):
+    """Use the film-wide budget only for the documented long-form chapter layout."""
+    episode = next((p.parent for p in take_path.parents if p.name == "04_three"), take_path.parent)
+    film = episode.parent
+    prefix = film.name + " - Chapter "
+    if (episode.name.startswith(prefix) and episode.name[len(prefix):].isdecimal()
+            and (film / "shared").is_dir()):
+        episode = film
+    return episode / "qa" / "repair-attempts.sqlite3"
+
+
+def _check_delegated(review, rows, take_path):
+    """Check recorded evidence. Only the coordinator can confirm the live goal's scope."""
+    delegated = any(row.get("approved_by") == "goal" for row in rows)
+    if not delegated and "goal_review" not in review:
+        return []
+    try:
+        validate_goal_review(review.get("goal_review"), review.get("watched"))
+        if delegated and not rounds_exhausted(_ledger(take_path)):
+            return ["A goal can accept minor defects only after two repair rounds in the video ledger"]
+    except ValueError as error:
+        return [f"Invalid goal review: {error}"]
+    return []
+
+
+def _still_open(row, base, shots):
     """What is left to do about one usable judgement."""
+    delegated = row.get("approved_by") == "goal"
+    if row.get("approved_by", "user") not in ("goal", "user") or "goal_review" in row:
+        return [f"{_where(row)} needs a valid personal or goal approval source"]
+    if delegated and (not row["visible"] or row.get("decision") != "ship" or "user" in row
+                      or row.get("reserved") or row.get("severity") != "minor" or row["code"] in KEPT
+                      or not _filled(row.get("reason"))):
+        return [f"{_where(row)} cannot be accepted by a goal reviewer. Only unreserved minor defects qualify"]
     if not row["visible"]:
         return []
     if row.get("decision") != "ship":
-        return [f"{_where(row)}: {row['note']} Fix it in Three.js, or show the user its clip and record their decision to ship"]
-    problems = [] if _filled(row.get("user")) else [f"{_where(row)} needs the user's own words in user"]
+        return [f"{_where(row)}: {row['note']} Fix it within budget or record an authorized decision"]
     if not _filled(row.get("clip")) or not (base / row["clip"]).is_file():
-        problems.append(f"{_where(row)} needs the clip the user watched")
-    return problems
+        return [f"{_where(row)} needs a review clip"]
+    if not delegated:
+        return [] if _filled(row.get("user")) else [f"{_where(row)} needs the user's own words in user"]
+    first, last = shots[row["shot"]]
+    if not first <= row["start"] <= row["end"] <= last:
+        return [f"{_where(row)} goal decision lies outside the shot"]
+    clip = base / row["clip"]
+    try:
+        if not clip.stat().st_size or row.get("clip_sha256") != file_sha256(clip):
+            return [f"{_where(row)} needs a matching review clip digest"]
+    except OSError as error:
+        return [f"{_where(row)} cannot read the review clip: {error}"]
+    return []
 
 
 def check(path, *, blend=None, take=None):
@@ -166,7 +209,8 @@ def check(path, *, blend=None, take=None):
         raise FinishBlocked([f"The review or its evidence is incomplete ({type(error).__name__}: {error})"]) from error
     broken = {i: problem for i, row in enumerate(rows) if (problem := _malformed(row, shots))}
     usable = [row for i, row in enumerate(rows) if i not in broken]
-    reasons += [*broken.values(), *(r for row in usable for r in _still_open(row, base)), *unjudged(found, usable)]
+    reasons += _check_delegated(review, usable, take_path)
+    reasons += [*broken.values(), *(r for row in usable for r in _still_open(row, base, shots)), *unjudged(found, usable)]
     if reasons:
         raise FinishBlocked(reasons)
     return dict(rows=rows, shipped=[row for row in rows if row["visible"]], logged=sum(not row["visible"] for row in rows),
@@ -180,7 +224,9 @@ def main():
         result = check(parser.parse_args().review)
     except ValueError as error:
         parser.exit(1, f"{error}\n")
-    print(f"READY: {result['logged']} written down, {len(result['shipped'])} shipped by the user")
+    delegated = sum(row.get("approved_by") == "goal" for row in result["shipped"])
+    print(f"READY: {result['logged']} logged, {len(result['shipped']) - delegated} accepted by the user, "
+          f"{delegated} minor findings accepted by goal review")
 
 
 if __name__ == "__main__":

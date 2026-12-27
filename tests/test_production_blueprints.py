@@ -99,7 +99,7 @@ class ProductionBlueprintTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "whole story plan"):
             verify_approval(self.receipt)
 
-    def test_validate_is_read_only_and_cli_requires_explicit_user_approval(self):
+    def test_validate_is_read_only_and_cli_requires_explicit_approval_source(self):
         self.assertEqual(PLAN_NAMES, REQUIRED_PLANS)
         validated = self.cli("validate")
         self.assertEqual(validated.returncode, 0, validated.stderr)
@@ -123,6 +123,45 @@ class ProductionBlueprintTests(unittest.TestCase):
         verified = self.cli("verify")
         self.assertEqual(verified.returncode, 0, verified.stderr)
         self.assertEqual(json.loads(verified.stdout)["approved_by"], "user")
+
+    def test_goal_review_is_saved_separately_and_bound_to_the_reviewed_bundle(self):
+        digest = json.loads(self.cli("validate").stdout)["reviewed_digest"]
+        review = dict(goal="episode-4-through-step-13", reviewer="Codex",
+                      reason="Five plans agree with the timed narration.", reviewed_digest=digest)
+        evidence = self.plans / "review.json"
+        evidence.write_text(json.dumps(review))
+        args = ("--reviewed-digest", digest, "--approved-by")
+        self.assertNotEqual(self.cli("approve", *args, "goal").returncode, 0)
+        self.assertNotEqual(self.cli("approve", *args, "user", "--goal-review", evidence).returncode, 0)
+        self.assertFalse(self.receipt.exists())
+        approved = self.cli("approve", *args, "goal", "--goal-review", evidence)
+        self.assertEqual(approved.returncode, 0, approved.stderr)
+        evidence.unlink()
+        saved = verify_approval(self.receipt)
+        self.assertEqual(saved["approved_by"], "goal")
+        self.assertEqual(saved["goal_review"], review)
+        for changes in ({"approved_by": "user"}, {"goal_review": None},
+                        {"goal_review": {**review, "reviewed_digest": "0" * 64}}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.receipt.write_text(json.dumps({**saved, **changes}))
+                verify_approval(self.receipt)
+        self.receipt.write_text(json.dumps(saved))
+        (self.plans / REQUIRED_PLANS[7]).write_text(PLAN + "\nCamera switch.\n")
+        with self.assertRaisesRegex(ValueError, "Stale blueprint approval"):
+            verify_approval(self.receipt)
+
+    def test_invalid_goal_review_preserves_existing_user_receipt(self):
+        self.approve()
+        previous = self.receipt.read_bytes()
+        digest = json.loads(previous)["reviewed_digest"]
+        valid = dict(goal="part-1", reviewer="Codex", reason="Coverage checked.", reviewed_digest=digest)
+        for changes in ({"goal": " "}, {"reviewer": "User"}, {"reviewer": "human reviewer"},
+                        {"reason": 2}, {"reason": ""}, {"reserved": True}, {"user": "approved"},
+                        {"reviewed_digest": "0" * 64}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                approve_blueprints(self.plans, self.script, self.narration, self.words,
+                                   reviewed_digest=digest, approved_by="goal", goal_review={**valid, **changes})
+        self.assertEqual(previous, self.receipt.read_bytes())
 
     def test_requires_all_five_named_plans(self):
         missing = self.plans / REQUIRED_PLANS[8]

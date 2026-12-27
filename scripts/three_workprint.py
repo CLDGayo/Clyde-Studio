@@ -139,7 +139,7 @@ def assemble_review(path, manifest_path, frames, output, *, sfx=None, protect=No
     movie = caption_and_mux(video, output / "rough-cut.mp4", locked["words"], locked["narration"],
                             count, fps, sfx=sfx, protect=preview)
     record = {
-        **hashes, **extras, "type": "Three.js human review", "manifest_sha256": file_sha256(manifest_path),
+        **hashes, **extras, "type": "Three.js rough cut", "manifest_sha256": file_sha256(manifest_path),
         "capture_sha256": capture_hash, "movie_sha256": file_sha256(movie),
     }
     with (output / "workprint.json").open("x", encoding="utf-8") as stream:
