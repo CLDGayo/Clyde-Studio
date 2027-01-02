@@ -387,8 +387,74 @@ def check_share(rig, ball, shot):
     assert worn() == {"Twin"} and boxes["Twin"].data.materials[0] == mats["A"], worn()
 
 
+def ball_at(name, at, radius=0.5, parent=None):
+    """A ball of 1,280 faces, enough for the thinning."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=radius, location=at)
+    obj = bpy.context.object
+    obj.name, obj.parent = name, parent
+    return obj
+
+
+def leaves(name, at):
+    """1,200 loose cards: thinning them would take leaves away."""
+    turn = np.random.default_rng(3)
+    spots = turn.normal(scale=0.4, size=(1200, 1, 3)) + turn.normal(scale=0.05, size=(1200, 4, 3))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(spots.reshape(-1, 3).tolist(), [], np.arange(4800).reshape(-1, 4).tolist())
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = at
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def check_three(rig, ball, shot):
+    """A Three.js shot has no audit row: its take, plan and review say what stays whole, the rest gets lighter."""
+    place(50, 50)
+    far.SCENERY, far.SHADOW, far.UNSEEN = 80, 12, True
+    scene = bpy.context.scene
+    key = sun(0.5)
+    empty = lambda name, at, parent=None: scene.collection.objects.link(obj := bpy.data.objects.new(name, None)) or (
+        setattr(obj, "location", at), setattr(obj, "parent", parent), obj)[2]
+    dad = empty("DAD", (-8, 0, 0))
+    ball_at("DAD_torso", (0, 0, 1), parent=dad)
+    empty("DAD_palmL", (1, 0, 1), dad)
+    tool = empty("TOOL", (-6.6, 0, 1))  # in his hand, but not on him
+    ball_at("Handle", (0, 0, 0), 0.2, tool)
+    ball_at("Blade", (1, 0, 0), 0.2, tool)
+    ball_at("MOM_torso", (-12, 0, 1))
+    for name, x in (("Extra", 4), ("House", 6), ("Named", 14), ("Dressed", 16), ("Judged", 18), ("Seen", 20)):
+        ball_at(name, (x, 0, 1))
+    tree = leaves("Tree", (24, 0, 1))
+    away = box("Away", (0, 400, 0))  # behind the camera
+    whole = lambda: {obj.name for obj in scene.objects if obj.type == "MESH" and obj.name in full
+                     and len(obj.data.polygons) == full[obj.name]}
+    bpy.context.view_layer.update()
+    full = {obj.name: len(obj.data.polygons) for obj in scene.objects
+            if obj.type == "MESH" and len(obj.data.polygons) >= far.HEAVY and obj.parent != rig}
+    take = dict(controls=["DAD_palmL", "House_PALM"])
+    owner = dict(id="S", start=1, end=8, camera="Cam", subject="Seen")
+    row = dict(id="S", start=1, end=8, scene=scene.name, shadow_key=key.name, hero="Named")
+    talk = [dict(type="face", actor="MOM"), dict(type="switch", node="House")]
+    judged = [dict(shot="S*", object=["Judg*"]), dict(shot="T9", object="Extra")]
+    three = lambda take, events=(), review=(): {**row, "audit": far.stay_whole(
+        take, events, dict(added_objects=["Dress*"]), owner, row, review)}
+    gone = {"Extra", "House", ball.name}
+    assert set(full) - inside(three(take, talk, judged), whole) == gone, inside(three(take, talk, judged), whole)
+    assert set(full) - inside(three(take), whole) == gone | {"MOM_torso", "Judged"}, "kept what nobody names"
+    assert inside(three(take), lambda: away.hide_render), "drew what never shows"
+    scene["kreelux_practicals"] = ["Lamp"]
+    assert not inside(three(take), lambda: away.hide_render), "a second lamp's shadows are not worked out"
+    del scene["kreelux_practicals"]
+    assert not any(far.stay_whole(take, (), {}, owner, row, ()) for take in (
+        {}, dict(controls=["House_PALM"]))), "simplified with nobody named"
+    assert "Tree" not in inside({**row, "audit": {}}, whole), "the audited route changed"
+    assert len(tree.data.polygons) == 1200
+    tool.location.x = -4
+    assert not inside(three(take), whole) & {"Handle", "Blade"}, "kept what no hand holds"
+
+
 CHECKS = (check_decision, check_grown, check_held, check_trim, check_thin, check_unseen, check_faint, check_share,
-          check_undone)
+          check_three, check_undone)
 
 
 def run(check, folder):
@@ -432,6 +498,9 @@ def main():
             (check_faint, "_kept", lambda scene, audit: set()),
             (check_share, "_values", lambda block: 0),
             (check_share, "PRIVATE", far.PRIVATE | {"color_ramp"}),
+            (check_three, "SURFACE", 0),
+            (check_three, "GRIP", 0),
+            (check_three, "THING", 0),
             (check_undone, "_swap", lambda obj, mesh, undo: setattr(obj, "data", mesh)),
         )
         missed = []

@@ -4,9 +4,12 @@
     --python tests/test_motion_audit.py
 """
 
+from contextlib import redirect_stdout
+from io import StringIO
 import math
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 import bpy
 from mathutils import Quaternion
@@ -527,6 +530,124 @@ def test_distant_contact():
     assert len(shifted) == 1 and abs(shifted[0]["value"] - 0.012) < 0.0005, shifted
 
 
+def test_new_video(root):
+    """Clyde is made of objects, as a Three.js take brings him in; Mom is an armature. She waves unless all stop."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.fps, scene.frame_end = 24, 288
+    parts = {}
+    for name, parent, at in (("CLYDE_ROOT", None, (-0.5, 0, 0)), ("CLYDE_torso", "CLYDE_ROOT", (0, 0, 1)),
+                             ("CLYDE_armR", "CLYDE_torso", (0.3, 0, 0.4))):
+        part = parts[name] = bpy.data.objects.new(name, None)
+        scene.collection.objects.link(part)
+        part.parent, part.location = parts.get(parent), at
+    mom = armature("MOM", [("Uppertorso", (0, 0, 0.5), (0, 0, 1), None),
+                           ("Arm", (0.3, 0, 1), (0.7, 0, 1), "Uppertorso")], (0.5, 0, 0))
+    box = bpy.data.objects.new("Toy_Chest", None)   # a chest is nobody, however long it rests
+    scene.collection.objects.link(box)
+    key(box, "location", 1, 0, 0)
+    bpy.ops.object.camera_add(location=(0, -6, 1), rotation=(math.radians(90), 0, 0))
+    cam = scene.camera = bpy.context.object
+
+    def wave(owner, spans, fast=True):  # 60 or 4 degrees a second, still between the spans
+        angle, turn = 0.0, 1
+        for a, b in spans:
+            key(owner, "rotation_euler", a, angle, 0)
+            for f in range(a + 12, b + 1, 12):
+                angle, turn = angle + turn * math.radians(30 if fast else 2), -turn
+                key(owner, "rotation_euler", f, angle, 0)
+    arm, moms = parts["CLYDE_armR"], mom.pose.bones["Arm"]
+    # hold: 97-109 is 0.5 s and 121-137 is 0.67 s without any movement. The camera travels up to 96 and again from 193.
+    wave(arm, [(1, 25), (85, 97), (109, 121), (137, 197), (257, 281)])
+    wave(moms, [(1, 97), (109, 121), (137, 281)])
+    for f, x in ((1, 0), (96, 0.5), (97, 0), (192, 0), (193, 0), (288, 0.5)):
+        key(cam, "location", f, x, 0)
+    shots = [{"id": i, "camera": cam.name, "start": a, "end": b}
+             for i, a, b in (("pose", 1, 96), ("hold", 97, 192), ("short", 193, 280))]
+    new = {"STOPPED_PICTURE", "LONG_POSE", "HERO_STILL"}
+
+    def audit(rules, table="", shots=shots, **options):
+        story = root / "Episode/01_formula/beat-table.md"
+        story.parent.mkdir(parents=True, exist_ok=True)
+        story.write_text(f"Rules: {rules}\n\n{table}")
+        bpy.ops.wm.save_as_mainfile(filepath=str(root / "Episode/shot.blend"))
+        report = audit_motion(scene=scene, shots=shots, **options)
+        return report, {f["code"]: f for f in report["findings"] if f["code"] in new | {"DEAD_HOLD"}}
+
+    report, found = audit("new", hero="CLYDE")
+    stop = found["STOPPED_PICTURE"]
+    assert (stop["severity"], stop["shot"], stop["frame"], stop["limit"]) == ("fail", "hold", 121, 0.5), stop
+    assert abs(stop["value"] - 16 / 24) < 0.01 and found["DEAD_HOLD"]["frame"] == 97, found   # 0.5 s is still allowed
+    poses = [f for f in report["findings"] if f["code"] == "LONG_POSE"]
+    assert not poses, poses   # Clyde rests over 25-85 and 197-257, 2.5 s each: just allowed
+    hero = report["hero"]
+    assert hero["object"] == "CLYDE" and 40 < hero["value"] < 60 and hero["seconds"] > 11, hero
+    assert found["HERO_STILL"]["severity"] == "warn" and found["HERO_STILL"]["limit"] == 60, found
+    assert "wants 85%" in next(f["detail"] for f in report["findings"] if f["code"] == "STATIC_CAMERA")
+    mom_only = audit("new", hero="MOM")[0]
+    assert mom_only["hero"]["object"] == "MOM" and mom_only["hero"]["value"] > 60
+    assert "HERO_STILL" not in mom_only["summary"]["by_code"]
+    assert audit("new", hero="Clyde")[0]["hero"] == hero   # the plan writes the name the ordinary way
+    said = StringIO()
+    with redirect_stdout(said):
+        nobody = audit("new", hero="Dad")[0]
+    assert "hero" not in nobody and "Dad" in said.getvalue() and "CLYDE, MOM" in said.getvalue(), said.getvalue()
+
+    for f in (37, 49, 61, 73, 85):   # he starts again 4 frames later, after 2.67 s
+        key(arm, "rotation_euler", f, arm.rotation_euler[0], 0)
+    rest = arm.animation_data.action
+    for curve in action_curves(rest, arm.animation_data.action_slot):
+        held = curve.evaluate(25)
+        for k in curve.keyframe_points:
+            if 25 <= k.co.x <= 85:
+                k.co.y = held
+            if k.co.x == 85:
+                k.co.x = 89
+        curve.update()
+    report, found = audit("new")
+    pose = found["LONG_POSE"]
+    assert (pose["severity"], pose["shot"], pose["object"], pose["frame"]) == ("warn", "pose", "CLYDE", 25), pose
+    assert abs(pose["value"] - 64 / 24) < 0.01 and pose["limit"] == 2.5, pose
+
+    reason = "| Exception | Reason |\n| --- | --- |\n| longest-stop | Everyone holds their breath |\n"
+    report, found = audit("new", reason)
+    assert "STOPPED_PICTURE" not in found and found["LONG_POSE"], found
+    scene.render.fps = 12   # the same stop lasts 1.33 s, long enough for a DEAD_HOLD fail
+    report, found = audit("new", reason, shots=shots[1:2])
+    dead = [(f["severity"], f["value"]) for f in report["findings"] if f["code"] == "DEAD_HOLD"]
+    assert dead == [("warn", 1.0), ("warn", 1.333333)] and report["status"] == "pass", report["findings"]
+    assert audit("new")[1]["STOPPED_PICTURE"]["severity"] == audit("old")[1]["DEAD_HOLD"]["severity"] == "fail"
+    scene.frame_end = 241 * 12   # a long film: the new number is a note, the older rule still decides
+    report, found = audit("new")
+    assert (found["STOPPED_PICTURE"]["severity"], found["DEAD_HOLD"]["severity"]) == ("warn", "fail"), found
+    scene.render.fps, scene.frame_end = 24, 288
+    assert "STOPPED_PICTURE" not in audit("new", allow_holds=[(121, 137)])[1]
+    bpy.ops.wm.save_as_mainfile(filepath=str(root / "loose.blend"))   # no episode, so no film to judge
+    assert not new & set(audit_motion(scene=scene, shots=shots)["summary"]["by_code"])
+    report, found = audit("old")
+    assert not new & set(found) and "hero" not in report, found
+    assert [f["value"] for f in report["findings"] if f["code"] == "DEAD_HOLD"] == [0.5, 0.666667], report["findings"]
+    assert "long-take profile wants 95%" in next(f["detail"] for f in report["findings"] if f["code"] == "STATIC_CAMERA")
+
+    # Without Mom only Clyde's shoulder turns, about its own point. That is acting, but an older video keeps DEAD_HOLD.
+    alone = dict(shots=[{"id": "alone", "camera": cam.name, "start": 137, "end": 192}], rigs="nobody")
+    assert audit("old", **alone)[1]["DEAD_HOLD"]["severity"] == "fail"
+    report, found = audit("new", **alone)
+    assert not {"STOPPED_PICTURE", "DEAD_HOLD"} & set(found), found
+    # A sea with its waves as shape keys. The middle of the big mesh lies behind the camera.
+    bpy.ops.mesh.primitive_plane_add(size=40, location=(0, -8, 0))
+    sea = bpy.context.object
+    sea.shape_key_add(name="Basis")
+    sea.shape_key_add(name="Wave").data[0].co.z = 1
+    for f, value in ((121, 0), (137, 1)):
+        key(sea.data.shape_keys.key_blocks["Wave"], "value", f, value)
+    assert audit("old")[1]["DEAD_HOLD"]["value"] == 0.666667 and "STOPPED_PICTURE" not in audit("new")[1]
+    sea.location.y = -40   # all of it behind the camera
+    assert "STOPPED_PICTURE" in audit("new")[1]
+
+
 test_distant_contact()
 test_glitch_fixture()
+with TemporaryDirectory() as tmp:
+    test_new_video(Path(tmp).resolve())
 print("test_motion_audit OK")

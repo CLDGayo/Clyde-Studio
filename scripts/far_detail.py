@@ -7,9 +7,15 @@ In memory only, for one shot. Each thing is measured over every frame of the sho
 changes mid-shot. Kept in full: everything the shot's audit row names (except a background cast row naming itself),
 hero and persistent props, and the focus object; those still go when nothing of them shows. The cut-offs are pixels
 of a 1920-tall frame; 0, or False, turns that saver off.
+
+A shot built in Three.js has no audit row: stay_whole() makes one from its take, plan and finish review. Things within
+reach of a named person's palm are kept there too, and scenery that would lose surface, such as leaves.
 """
 
+from collections.abc import Iterable
 from contextlib import contextmanager
+from fnmatch import translate
+import re
 
 import bmesh
 import bpy
@@ -23,6 +29,8 @@ HOLD, HEAVY, THIN = 2, 1000, 0.25
 BAKES = 360  # the most poses baked for one shot, for time and memory; extras past it move in full
 UNSEEN = True  # leave out what stays out of view, shadow and all
 SHADOW = 12  # small things whose shadow also stays this small cast none
+SURFACE = 0.85  # scenery built in Three.js that keeps less of its area than this when thinned is left as it is
+GRIP, THING = 0.35, 2.5  # metres: how far from a palm a thing is still held, and the most a held thing measures
 MARGIN = 0.15  # of the frame, added on each side before a thing counts as out of view
 SHARE = True  # materials alike in everything but name become one
 # What a material or a node knows about its place rather than its look.
@@ -30,7 +38,28 @@ PRIVATE = {"rna_type", "session_uid", "users", "links", "node_tree", "preview", 
            "name_full", "original", "library_weak_reference", "diffuse_color"}
 SHAPES = {"MESH", "CURVE", "SURFACE", "FONT"}
 TALL = 5.1  # a stock figure, in rig units
+PALM = re.compile(r"(?:(.+)_)?[Pp]alm[LR]?")  # a hand's marker, never a STREET_PALM
 ROUTE = {"id", "scene", "view_layer", "camera", "block", "location", "scene_block_id", "time_block", "cull_collections"}
+
+
+def stay_whole(take: dict, events: Iterable[dict], plan: dict, owner: dict, shot: dict,
+               review: Iterable[dict]) -> dict | None:
+    """Stand in for the audit row of a Three.js shot, or None when nobody is named, so nothing says what must stay.
+
+    People: whoever has a face event, or a palm or limit in the take. Things: what the take's shot `owner`, the plan
+    and the review's judgements of this shot name."""
+    palms = {name: found[1] for name in take.get("controls", ()) if (found := PALM.fullmatch(name))}
+    people = {*take.get("limits", ()), *(event["actor"] for event in events if event["type"] == "face"),
+              *filter(None, palms.values())}
+    if not people:
+        return None
+    named = [*people, *(f"{who}_*" for who in people), *plan.get("added_objects", ())]
+    for row in review:
+        if re.fullmatch(translate(row["shot"]), owner["id"]):
+            named += [row["object"]] if isinstance(row["object"], str) else row["object"]
+    fits = re.compile("|".join(map(translate, named))).fullmatch
+    return {**owner, **shot, "whole": [*named, *(obj.name for obj in bpy.data.objects if fits(obj.name))],
+            "palms": [*palms], "practicals": [*bpy.data.scenes[shot["scene"]].get("kreelux_practicals", ())]}
 
 
 @contextmanager
@@ -61,7 +90,8 @@ def _simplify(scene, layer, shot, undo):
     for rig in (rig for rig in figures if sizes[rig] <= TRIM):
         _drop_trim(rig, undo)
     _hold_poses(scene, shot, [rig for rig in figures if sizes[rig] <= ROUGH], undo)
-    _thin([obj for obj in sizes if obj.type == "MESH" and obj not in watch.instanced], undo)
+    _thin([obj for obj in sizes if obj.type == "MESH" and obj not in watch.instanced], undo,
+          SURFACE if "palms" in shot["audit"] else 0)
 
 
 def _walk(scene, layer, shot):
@@ -81,6 +111,8 @@ class Watch:
         self.objects = list(layer.objects)
         audit = shot.get("audit", {})
         self.kept = _kept(scene, audit)
+        self.palms = [i for i, obj in enumerate(self.objects) if obj.name in audit.get("palms", ())]
+        self.practicals = bool(audit.get("practicals"))
         self.key = scene.objects.get(shot.get("shadow_key", ""))
         extras = {row["rig"] for row in audit.get("cast", ()) if row.get("role") == "background"}
         self.things = {}  # object: (its largest cut-off, a function giving its space, its centre and size there)
@@ -118,6 +150,8 @@ class Watch:
         self.layer.objects.foreach_get("bound_box", box)
         turn = turn.reshape(count, 4, 4).astype(float)  # by columns, so points multiply from the left
         points = box.reshape(count, 8, 3) @ turn[:, :3, :3] + turn[:, 3, None, :3]
+        for palm in turn[self.palms, 3, :3]:
+            self._hold(palm, points)
         ends, spread = self._shadows(points)
         camera = self.scene.camera
         view = np.array(camera.matrix_world.normalized().inverted()).T
@@ -144,11 +178,29 @@ class Watch:
         known = (both[..., 2] < 0).all(1) & np.isfinite(spread).all(1)
         self.cast = np.maximum(self.cast, np.where(known, size, np.inf))
 
+    def _hold(self, palm, points):
+        """Keep each thing within reach of a palm, up to the largest family round it that is no bigger than a thing."""
+        low, high = points.min(1), points.max(1)
+        near = np.linalg.norm(np.maximum(low - palm, palm - high).clip(0), axis=1) < GRIP
+        for held in (self.objects[i] for i in np.flatnonzero(near & self.shapes)):
+            if held in self.kept:
+                continue
+            thing, family = held, {held}
+            while (thing := thing.parent) is not None:
+                around = {thing, *thing.children_recursive}
+                part = self.shapes & np.array([obj in around for obj in self.objects])
+                if np.linalg.norm(high[part].max(0) - low[part].min(0)) > THING:
+                    break
+                family = around
+            self.kept |= family
+            for obj in family:
+                self.sizes.pop(obj, None)
+
     def _shadows(self, points):
         """Where the key could throw each corner's shadow at most, and how far its blur spreads there."""
         ends, spread = points.copy(), np.zeros(points.shape[:2])
         # ponytail: only one sun's shadows are worked out, and not those of a sun Blender finds in a sky picture
-        if self.key is None or self.key.data.type != "SUN" or _sky_sun(self.scene.world):
+        if self.practicals or self.key is None or self.key.data.type != "SUN" or _sky_sun(self.scene.world):
             spread[:] = np.inf
         else:
             drawn = np.array([not obj.hide_render for obj in self.objects], bool)
@@ -379,8 +431,15 @@ def _hold_poses(scene, shot, rigs, undo):
         scene.collection.objects.link(stand_in)
 
 
-def _thin(objects, undo):
-    """Give far scenery decimated meshes: one for each source mesh, whatever the number of objects sharing it."""
+def _area(mesh):
+    areas = np.empty(len(mesh.polygons), "f")
+    mesh.polygons.foreach_get("area", areas)
+    return areas.sum()
+
+
+def _thin(objects, undo, surface=0):
+    """Give far scenery decimated meshes: one for each source mesh, whatever the number of objects sharing it.
+    One that keeps less than `surface` of its area stays as it is: loose leaves vanish instead of getting simpler."""
     if not objects:
         return
     bench = bpy.data.scenes.new("Kreelux far scenery")  # a scene of its own, so the set is not worked out again
@@ -399,8 +458,10 @@ def _thin(objects, undo):
         bpy.data.objects.remove(copy)
         undo.append(lambda m=thinned[mesh]: bpy.data.meshes.remove(m))
     bpy.data.scenes.remove(bench)
+    lossy = {mesh for mesh, thin in thinned.items() if _area(thin) < surface * _area(mesh)}
     for obj in objects:
-        _swap(obj, thinned[obj.data], undo)
+        if obj.data not in lossy:
+            _swap(obj, thinned[obj.data], undo)
 
 
 def share_materials(reading=""):

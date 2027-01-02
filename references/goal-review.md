@@ -20,7 +20,7 @@ Use the user's brief and existing approvals first, then verified project evidenc
 - **Step 9 and Checkpoint 2.** Present and preserve the full rough cut first. Review it through the ending with sound, compare with the plan and collect timecoded findings, including captions and music. Record the review against the actual movie hash and use its log reference as `review` when reserving a repair round. Never manufacture human feedback. A playable file or a passing script alone does not prove playback.
 - **Step 10.** Apply [the two-round rule](#after-two-rounds). Scope fixes across the film and verify in Three.js. Preserve the original cut, audio and ledger.
 - **Step 11 and Checkpoint 3.** Keep the independent reviewer, full playback, motion and picture checks and climax sheet. Judge the final revision, including any accepted issues. Require `finish_gate.py` to return `READY`. Recheck changed evidence without resetting the repair ledger.
-- **Steps 12–13.** Record the verified review, lessons and accepted defects. Keep the reviewed captions and mix unless directed otherwise. Run the normal benchmark, render and delivery checks. Deliver the movie first with evidence, accepted minor issues and any unresolved limitations. Do not extend this delegation to permanent policy changes.
+- **Steps 12–13.** Record the verified review, lessons and accepted defects. Keep the reviewed captions and mix unless directed otherwise. Run the normal render and delivery checks. Deliver the movie first with evidence, accepted minor issues and any unresolved limitations. Do not extend this delegation to permanent policy changes.
 
 ## After two rounds
 

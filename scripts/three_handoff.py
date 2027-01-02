@@ -15,8 +15,10 @@ from prepreview_audit import file_sha256, need, read_json  # noqa: E402
 from repair_cut import write_record  # noqa: E402
 from three_workprint import assemble_review, check_binding, inputs, need_triangles  # noqa: E402
 
-AXES = Matrix.Rotation(math.pi / 2, 4, "X")
-BACK = AXES.inverted()
+# Match the importer's exact (x, -z, y) mapping. A rounded cos(pi/2)
+# can change the quaternion branch on a nonuniformly scaled hierarchy.
+AXES = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+BACK = AXES.transposed()
 ZERO = 1e-6
 HIDE = ("hide_render", "hide_viewport")
 EVENT_FIELDS = {"switch": {"node": str, "visible": bool}, "sound": {"text": str},

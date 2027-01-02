@@ -1,6 +1,6 @@
 # Animation and collision workflow
 
-**New episodes use [Three.js → GLB → Blender](three-animation.md).** Apply the motion rules, numeric limits and physical tests in Three.js through Step 10. Blender APIs, helper names and NLA examples describe how to verify the final import or interpret historical native plans. Author all repairs in Three.js.
+**New episodes are made in [Three.js](three-animation.md) from start to [finish](three-finish.md).** Apply the motion rules, numeric limits and physical tests there. Blender APIs, helper names and NLA examples describe how to verify the final import or interpret historical native plans. Author all repairs in Three.js.
 
 **Native phase only.** Load `blender-director`, `rigging`, and `animation` from the installed Blender Skills pack. Use `collision-proxy` for collider setup and `physics-sim` only for genuine free fall, tumbles, or unscripted impacts. Limit Blender operations to faithful import, photorealistic finishing, rendering and verification. Confirm the bridge exposes the active scene; if it does not, report the blocker. [Blender Skills MCP setup](https://github.com/arjun988/blender-skills/blob/904f095d8f36a6e72adaebb08d07f884a074743d/docs/BLENDER_MCP_SETUP.md)
 
@@ -78,6 +78,7 @@ Frames at 24 fps; scale by FPS ÷ 24.
 | Emoting face | Change expression on the reaction beat and hold while calm. Time [mouth shapes](talking-faces.md) to the visible speaker’s sounds and close the lips during pauses. |
 | Gesture | One sweep with a hold, on its word: a wave is about 7 frames out, 3–4 held, 6 back. |
 | Overlap | Arms trail the body by 1–2 frames. |
+| Any pose | Nobody we look at keeps one pose for over 2.5 s. Shift the weight, turn the head, move a hand or react. |
 
 - **Walk to a mark.** `Walk_Clean` with `repeat=`, root travel at `cycle_speed`, then `Turn_InPlace` toward the partner.
 - **Climb.** `Climb_Stairs` on treads built from its metadata and lined up with its plants.
@@ -89,7 +90,9 @@ Frames at 24 fps; scale by FPS ÷ 24.
 
 ## Move the camera in every shot
 
-**Track the action in the default [hybrid edit](hybrid-camera.md).** Apply these moves to the base path and to continuous-only projects. Keep moving under the cutaways. Use [film framing](film-camera.md) on brief, motivated inserts, including a locked camera when the acting carries the shot. Ocean and fast-cut follow their own timing. In every style keep contacts visible, avoid hidden camera, lens or focus switches and use roll and whips sparingly.
+**Use the SensBlox continuous long take by default.** Keep one smooth path through each scene. Anticipate who reacts next, ease toward the face as the expression changes and widen again while the action continues. Keep the approach, contact and release in view. Use [hybrid inserts](hybrid-camera.md) or [film framing](film-camera.md) only for a requested or previously approved alternate edit. Ocean and fast-cut follow their own timing.
+
+**Never let the picture stop.** This holds for every style. In a shot or stretch over 2 s plan a main move and a second one, and start the second before the first ends: another person, an animal, cloth, water or the camera. Write both in plan 08. In a new video the camera and everything on screen may rest together for 0.5 s at most, except in one hold that the plan names. [Measure it on the moving preview](three-animation.md#show-the-movie-first), before Blender. Move the camera slowly, 3 to 7% of the picture's height a second outside a planned fast move, and show one thing at a time, so that faces and signs stay readable.
 
 The camera supplies most of the motion. Build each camera and its paths in Three.js from the Step 7 source, then sample at the locked FPS. Reuse the approved paths at import. For legacy native camera authoring only, use [camera_moves.py](../scripts/camera_moves.py). It keys location, rotation, and lens on every frame with LINEAR keys, keeps motion outside the range, turns depth of field off (call `set_focus` after the last move), and adds no shake.
 
@@ -98,8 +101,8 @@ The camera supplies most of the motion. Build each camera and its paths in Three
 - **Roll only on impacts and falls** with `roll_kick`. A 4° kick needs `frames` of at least 0.3 s × FPS (8 at 24 fps) to stay under the audit's 900 deg/s² camera limit.
 - **Whips.** `whip` pans 3–4 frames into or out of a cut. Its acceleration fails `CAMERA_JERK` by design, so the Step 11 motion check blocks it. Raise that with the user before keying one.
 - **Key cut to cut.** Easing defaults to linear because the camera is still moving at each cut. A move that ends inside a shot meets the kept motion with a jump; put a cut there or key the gap. `camera_report(camera, f0, f1)` shows the jump and gives `moving_fraction`, which should reach 0.95 for a continuous Short. The [long-form](long-form.md) target is 0.70 across the video.
-- **Solve a missing contact by moving the camera within the take**, not by adding a cut. In continuous-only mode, cut only for a change of place, time or height on the first syllable of a new sentence. Hybrid also cuts on a reaction or important story beat.
-- **No hidden cuts.** An insert gets its own camera and timeline marker. Never switch a camera's constraint, lens, or focus with CONSTANT keys inside a shot.
+- **Keep contacts and reactions in the take.** Move the camera to recover a missed gesture. Cut only for a change of place, story time or height, on the first syllable of a new sentence.
+- **No hidden cuts.** Each planned transition gets its own camera and timeline marker. Never switch a camera's constraint, lens, or focus with CONSTANT keys inside a shot.
 - **Time-lapse ellipses** need a visible device: a foreground wipe across the lens, or a change of angle or shot size.
 - **Favor wides with crowds in camera** over close-ups.
 - The moves refuse parented, constrained, quaternion, and NLA-driven cameras. Bake or mute first.

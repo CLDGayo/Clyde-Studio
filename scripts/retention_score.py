@@ -29,10 +29,13 @@ WEIGHTS = {
 PLAYBACK = {"visual", "camera", "animation", "narration", "audio"}
 CRITICAL = {"storytelling", "ending", "originality"}
 CREDIT = {"pass": 1, "warning": 0.5, "fail": 0}
+COUNTED = ("seen", "places", "actions", "talk")
 
 
-def score(stage: str, revision: str, ratings: dict[str, str | None]) -> dict[str, object]:
-    """Unassessed criteria contribute neither points nor available weight."""
+def score(
+    stage: str, revision: str, ratings: dict[str, str | None], counted: list[dict[str, object]] | None = None
+) -> dict[str, object]:
+    """Unassessed criteria contribute neither points nor available weight. A missed count rules out a pass."""
     if stage not in ("script", "cut") or not isinstance(revision, str) or not revision.strip():
         raise ValueError("Supply script or cut and the reviewed revision.")
     if not isinstance(ratings, dict) or ratings.keys() - WEIGHTS.keys():
@@ -60,7 +63,7 @@ def score(stage: str, revision: str, ratings: dict[str, str | None]) -> dict[str
         elif earned < 85 or failed:
             verdict = "warning"
         else:
-            verdict = "pass"
+            verdict = "warning" if any(row["status"] == "miss" for row in counted or ()) else "pass"
     return {
         "rubric": "kreelux-editorial-v1",
         "stage": stage,
@@ -70,7 +73,17 @@ def score(stage: str, revision: str, ratings: dict[str, str | None]) -> dict[str
         "possible": possible,
         "total": earned if possible == 100 else None,
         "verdict": verdict,
+        **({"counted": counted} if counted else {}),
     }
+
+
+def _counted(path: Path) -> list[dict[str, object]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    counts = data.get("counts", ()) if isinstance(data, dict) and data.get("tool") == "kreelux.plan_counts" else ()
+    rows = [row for row in counts if row.get("check") in COUNTED]
+    if len(rows) != len(COUNTED):
+        raise ValueError(f"{path} doesn't hold the numbers of plan_counts.py.")
+    return rows
 
 
 def _time(value: object) -> float:
@@ -154,6 +167,7 @@ def main() -> None:
     for stage in ("script", "cut"):
         grading = commands.add_parser(stage, help="Read a JSON object of editorial ratings from stdin.")
         grading.add_argument("--revision", required=True, help="Script hash or reviewed cut identifier")
+        grading.add_argument("--counts", type=Path, help="What plan_counts.py wrote with --json")
     timing = commands.add_parser("pace", help="Read aligned words and optional story times in seconds.")
     timing.add_argument("words", type=Path)
     timing.add_argument(
@@ -168,7 +182,10 @@ def main() -> None:
             words = json.loads(args.words.read_text(encoding="utf-8"))
             result = pace(words, Fraction(args.seconds), args.events, args.turn, args.climax)
         else:
-            result = score(args.stage, args.revision, json.load(sys.stdin, object_pairs_hook=_unique_rows))
+            counted = _counted(args.counts) if args.counts else None
+            result = score(args.stage, args.revision, json.load(sys.stdin, object_pairs_hook=_unique_rows), counted)
+            if args.stage == "script" and not counted:
+                print("Note: a new video needs --counts with the numbers of plan_counts.py story.", file=sys.stderr)
     except (ValueError, OSError, ZeroDivisionError, OverflowError) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=False, allow_nan=False))

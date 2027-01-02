@@ -1,13 +1,14 @@
-"""Flat graphic surface effects: glide fans, impact rings and frosted crack lines.
+"""Surface effects: glide fans, impact rings, frosted crack lines and mirror water.
 
 Run it from Blender with this scripts folder on sys.path:
 
-    from surface_effects import glide_fan, impact_rings, crack_lines
+    from surface_effects import glide_fan, impact_rings, crack_lines, mirror_water
     fan = glide_fan(skater, 1, 1200, surface_z=0.0, width=0.6, life=1.0)
     rings = impact_rings((x, y, 0.0), frame, radius=3.0, count=2)
     crack = crack_lines((x, y, 0.0), frame, seed=4, length=6.0, branches=3)
+    mirror_water(film.active_material)  # a wet film, a pool, calm water beside a person
 
-Each effect is a flat, unlit (emission) shape a few millimetres above the surface plane, built in
+Each of the first three is a flat, unlit (emission) shape a few millimetres above the surface plane, built in
 bpy.context.scene. All timing is in seconds and is converted with the scene fps when you build, so
 build after you set the fps. Nothing uses handlers or simulation: the animation is linear keys on the
 object (scale and colour). The shaders read those keys through Object Info, so the render needs no
@@ -29,6 +30,7 @@ import bpy
 from mathutils import Vector
 
 from build_modular_set import mesh_object
+from build_world import WATER_GROUP, WAVES, _clock as _seconds, ray_trace_water
 
 LIFT = {'fan': .002, 'ring': .003, 'crack': .004}  # metres above the surface plane, per effect
 RING_SEGMENTS, RING_STEP, RING_DELAY = 64, .25, .5  # delay is a fraction of the grow time
@@ -396,3 +398,54 @@ def glide_fan(subject, frame_start, frame_end, *, surface_z=0.0, width=.6, life=
     end = frames[-1] + math.ceil(life * fps) + 1
     _key(obj, end, color=(end / fps, 0, 0, 1))
     return _finish(obj, 'glide_fan')
+
+
+# ---- mirror water -----------------------------------------------------------------------------
+
+def mirror_water(material, strength=.9, ripple=.1):
+    """Turn a wet film, a pool or water into a mirror with ripples that move; a second call sets both again.
+
+    strength is the share of light it mirrors at every angle, on top of what water mirrors by itself: 0 for a
+    rough sea, .9 for a film, a pool or calm water beside a person. ripple runs 0 (still) to 1 (choppy). The
+    colour, and a mask in Alpha such as a puddle's edge, stay. Reflections hold only what is in the picture.
+    """
+    for name, value in (('strength', strength), ('ripple', ripple)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            raise ValueError(f'{name} must run from 0 to 1, not {value!r}')
+    tree = material.node_tree
+    if 'Mirror share' not in tree.nodes:
+        ray_trace_water(material)
+        shaders = [n for n in tree.nodes
+                   if n.type == 'BSDF_PRINCIPLED' or n.type == 'GROUP' and n.node_tree.name == WATER_GROUP]
+        if not shaders:
+            raise ValueError(f'{material.name!r} has no Principled or water shader to mirror')
+        chop, share = (tree.nodes.new('ShaderNodeValue') for _ in range(2))
+        chop.name, share.name = 'Mirror ripple', 'Mirror share'
+        place, normal = tree.nodes.new('ShaderNodeNewGeometry').outputs['Position'], None
+        distance = tree.nodes.new('ShaderNodeCameraData').outputs['View Distance']
+        for label, (size, height, speed, reach) in WAVES.items():
+            axes, noise, bump = (tree.nodes.new(f'ShaderNode{kind}') for kind in ('Mapping', 'TexNoise', 'Bump'))
+            axes.inputs['Rotation'].default_value = 0, 0, 6 * size
+            axes.inputs['Scale'].default_value = .6 / size, 1 / size, 0
+            noise.name, noise.noise_dimensions = f'Mirror {label}', '4D'
+            noise.inputs['Scale'].default_value = 1
+            _seconds(tree, f'nodes["{noise.name}"].inputs[1].default_value', -1, speed)
+            fade = _math(tree, 'DIVIDE', reach, _math(tree, 'MAXIMUM', distance, reach))  # far ripples would shimmer
+            for a, b in ((place, axes.inputs[0]), (axes.outputs[0], noise.inputs['Vector']),
+                         (noise.outputs[0], bump.inputs['Height']), (fade, bump.inputs['Strength']),
+                         (_math(tree, 'MULTIPLY', chop.outputs[0], height), bump.inputs['Distance'])):
+                tree.links.new(a, b)
+            if normal:
+                tree.links.new(normal, bump.inputs['Normal'])
+            normal = bump.outputs[0]
+        for shader in shaders:
+            tree.links.new(normal, shader.inputs['Normal'])
+            glossy, mix = tree.nodes.new('ShaderNodeBsdfGlossy'), tree.nodes.new('ShaderNodeMixShader')
+            glossy.inputs['Color'].default_value, glossy.inputs['Roughness'].default_value = (1, 1, 1, 1), .03
+            wires = [link.to_socket for link in shader.outputs[0].links]
+            for a, b in ((normal, glossy.inputs['Normal']), (share.outputs[0], mix.inputs[0]),
+                         (shader.outputs[0], mix.inputs[1]), (glossy.outputs[0], mix.inputs[2]),
+                         *((mix.outputs[0], wire) for wire in wires)):
+                tree.links.new(a, b)
+    tree.nodes['Mirror share'].outputs[0].default_value = strength
+    tree.nodes['Mirror ripple'].outputs[0].default_value = ripple

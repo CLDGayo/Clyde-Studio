@@ -69,4 +69,22 @@ assert.equal(says([row('A',1,48,east,{line,move:'walk round',to:shot({on:line[0]
 const many=k=>Array.from({length:10},(_,i)=>row('S'+i,i*48+1,i*48+48,i%2?a:b,{...(i<k?{move:'follow',to:i%2?a:b}:{})}));
 assert.match(says(many(10)),/0% of the shots are still/);assert.match(says(many(5)),/about as long/);
 assert.doesNotMatch(says(many(7).map(r=>({...r,start:r.start*3-2,end:r.end*3})),{long:true}),/middle shot/);
+// Videos that follow rules:'new': the picture never stops. Ten shots of 1.5, 2 and 2.5 s, all moving, with a second move over 2 s.
+let at=1;
+const plan=(change={},long=1)=>(at=1,Array.from({length:10},(_,i)=>{
+  const n=[36,48,60,36,72,36,48,60,36,120][i]*long,r=row('N'+i,at,at+n-1,i%2?a:b,{move:'follow',to:i%2?a:b,also:'a flag waves',...change[i]});at+=n;return r;}));
+const held={move:'',still:'the joke needs a dead stop'},now=(rows,o={})=>says(rows,{rules:'new',...o});
+assert.equal(now(plan()),'');assert.equal(now(plan({3:held})),'');   // one still shot in ten is fine
+assert.equal(now(plan({3:held,5:held})),'20% of the shots are still. At most 10% may be, each with a reason');
+assert.equal(now(plan({3:{move:''}})),"N3: stands still without a reason. Give it a move, or say why in still: '...'");
+assert.equal(now(plan({3:{also:''}})),'');   // 1.5 s may do with one move
+assert.equal(now(plan({2:{also:''}})),"N2: lasts 2.5 s with one move. Say in also: '...' what else moves, and start it before the first move ends");
+assert.equal(now(plan({2:{...held,also:''}})),'');   // a still shot of 2.5 s with its reason has no move to add to
+assert.equal(now(plan({2:{move:'',also:''}})),"N2: stands still without a reason. Give it a move, or say why in still: '...'");
+const cuts=k=>Array.from({length:10},(_,i)=>row('Q'+i,i*k+1,i*k+k,i%2?a:b,{move:'follow',to:i%2?a:b,also:'steam'}));
+assert.match(now(cuts(30)),/^The middle shot is 1\.3 s long\. Aim between 1\.4 and 3\.2 s$/m);assert.match(now(cuts(84)),/Aim between 1\.4 and 3\.2 s/);
+assert.match(now(cuts(20)),/^[\d.]+ cuts a minute\. At most 36$/m);assert.doesNotMatch(now(cuts(48)),/cuts a minute|middle shot/);
+const slow=plan({2:{also:''},3:held,5:held},2),film=checkPlan(slow,{rules:'new',long:true});   // long films get notes, not problems
+assert.deepEqual([film.problems,film.notes.length],[[],2]);assert.ok(!('notes' in checkPlan(slow)));
+assert.throws(()=>checkPlan(plan(),{rules:'newer'}),/rules/);
 console.log('PASS film camera: size, place, lens, moves, focus, blur and plan checks');

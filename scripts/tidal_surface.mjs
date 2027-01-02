@@ -214,3 +214,157 @@ export function overtop(T,parent,{z,height,depth,x=0,span=18,seed=93,throwDistan
     return {distance:d,hit,pulse,spill,spread};
   }};
 }
+
+const bell=x=>Math.exp(-x*x),sprung=a=>a>0&&a<1.35?1.6*Math.sin(6.98*a)*Math.exp(-2.4*a):0;
+
+// Water with a job: a swell that lifts things, with a hole for a hull and hits that raise a mound and leave foam.
+// Every wave is A sin(k.x-wt) = cos(wt) A sin(k.x) - sin(wt) A cos(k.x): two still shapes, so glTF carries it as morph targets.
+// Weights of -1 to 1 are stored as 0 to 1: Blender takes a shape's range from its first key and cuts off later ones beyond it.
+// height: metres from trough to crest. hull: outline at the waterline round [0,0], counterclockwise in [x,z]. path(t): where
+// the middle of the sheet is. hits: [{at:[x,z] from that middle, t, height, radius, life}].
+export function swell(T,parent,{name='Swell',height=.9,length=18*height,heading=0,radius=900,seed=5,hull=null,
+    path=()=>[0,0],hits=[],deep=0x0a3f55,light=0x2a8791}={}){
+  if(![height,length,heading,radius].every(Number.isFinite)||Math.min(height,length,radius)<=0)throw Error('Invalid swell');
+  const edges=(hull||[]).map((p,i)=>[p,hull[(i+1)%hull.length]]);
+  if(edges.some(([a,b])=>!(a[0]*b[1]-a[1]*b[0]>0)))throw Error('The hull outline must run counterclockwise round the middle');
+  hits=hits.map(h=>({height:.5,radius:1.1,life:2.6,...h}));
+  if(hits.some(h=>![...h.at,h.t,h.height,h.radius,h.life].every(Number.isFinite)||Math.min(h.height,h.radius,h.life)<=0))throw Error('Invalid hit');
+  const noise=field(seed),k0=2*Math.PI/length,root=new T.Group();root.name=name;parent.add(root);
+  const wave=(A,ratio,turn,p)=>{const k=k0*ratio;return {A:A*height,k,x:k*Math.sin(heading+turn),z:k*Math.cos(heading+turn),w:Math.sqrt(9.81*k),p};};
+  const main=wave(.5,1,0,0);
+  // The second one runs with the first: it sharpens the crests and widens the troughs.
+  const waves=[main,{...wave(k0*height/8,2,0,-Math.PI/2),w:2*main.w},wave(.1,2.3,.7,1),wave(.045,4.1,-.9,4)];
+  // Each wave ends before the growing squares get too big for it. A stiff hull can't follow the short ones: they rest beside it.
+  const beam=Math.max(0,...(hull||[]).map(p=>Math.hypot(...p)));
+  const size=(w,r)=>w.A*(1-ease((r*w.k/(2*Math.PI)-4)/12))*(beam&&w.k>2.1*k0?ease(r/beam-1):1);
+  const push=(h,x,z)=>{const d=Math.hypot(x-h.at[0],z-h.at[1])/h.radius;return [h.height*bell(d),.35*h.height*bell((d-2)/.7)];};
+  const pushed=(h,t)=>[sprung(t-h.t),sprung(t-h.t-.28)];
+  function sea(x,z,t){
+    const [cx,cz]=path(t),lx=x-cx,lz=z-cz,r=Math.hypot(lx,lz);
+    let y=0;
+    for(const w of waves)y+=size(w,r)*Math.sin(w.x*x+w.z*z-w.w*t+w.p);
+    for(const h of hits){const a=push(h,lx,lz),b=pushed(h,t);y+=a[0]*b[0]+a[1]*b[1];}
+    return y;
+  }
+  const moving=[];
+  // A mesh that rides the sea. lift: its own height above it. bend: one more shape, moved by its own weight.
+  function sheet(part,xz,index,paint,material,lift,bend){
+    const n=xz.length,base=[],rgb=[],shapes=Array.from({length:2*(waves.length+hits.length)+(bend?1:0)},()=>[new Float32Array(3*n),new Float32Array(3*n)]);
+    xz.forEach(([x,z],i)=>{
+      const r=Math.hypot(x,z);
+      base.push(x,lift?lift(x,z):0,z);paint(x,z).toArray(rgb,3*i);
+      waves.forEach((w,j)=>{
+        const A=size(w,r),s=A*Math.sin(w.x*x+w.z*z),c=A*Math.cos(w.x*x+w.z*z);
+        for(const [[p,q],y,slope] of [[shapes[2*j],s,c],[shapes[2*j+1],c,-s]]){p[3*i+1]=y;q[3*i]=-slope*w.x;q[3*i+2]=-slope*w.z;}
+      });
+      hits.forEach((h,j)=>push(h,x,z).forEach((y,m)=>{
+        const [p,q]=shapes[2*(waves.length+j)+m],e=.01;p[3*i+1]=y;
+        q[3*i]=(y-push(h,x+e,z)[m])/e;q[3*i+2]=(y-push(h,x,z+e)[m])/e;
+      }));
+      if(bend)shapes.at(-1)[0][3*i+1]=bend(x,z);
+    });
+    const up=base.map((_,i)=>i%3===1?1:0);
+    for(const s of shapes.slice(0,2*(waves.length+hits.length)))
+      s.forEach((a,m)=>a.forEach((v,i)=>{(m?up:base)[i]-=v;a[i]=2*v;}));
+    for(let i=0;i<3*n;i+=3){ // glTF wants the first normal of length 1: shorten all shapes of a point alike
+      const long=Math.hypot(up[i],up[i+1],up[i+2]);
+      for(const a of [up,...shapes.map(s=>s[1])])for(let m=i;m<i+3;m++)a[m]/=long;
+    }
+    const geo=new T.BufferGeometry(),attribute=a=>new T.Float32BufferAttribute(a,3);
+    geo.setAttribute('position',attribute(base));geo.setAttribute('color',attribute(rgb));
+    geo.setAttribute('normal',attribute(up));geo.setIndex(index);
+    geo.morphTargetsRelative=true;
+    geo.morphAttributes={position:shapes.map(s=>attribute(s[0])),normal:shapes.map(s=>attribute(s[1]))};
+    const made=mesh(T,root,part,geo,material);made.frustumCulled=false;moving.push(made);return made;
+  }
+  // Rings that start at the hull, or at the middle, and grow outward.
+  const corners=(hull||[]).map(([x,z])=>(Math.atan2(z,x)+2*Math.PI)%(2*Math.PI));
+  const spokes=[...Array.from({length:200},(_,i)=>i*Math.PI/100).filter(a=>corners.every(c=>Math.abs(Math.sin((a-c)/2))>.006)),...corners]
+    .sort((a,b)=>a-b);
+  const start=a=>{
+    const x=Math.cos(a),z=Math.sin(a);
+    const [p,q]=edges.find(([p,q])=>p[0]*z-p[1]*x>-1e-9&&x*q[1]-z*q[0]>-1e-9&&p[0]*x+p[1]*z+q[0]*x+q[1]*z>0)||[];
+    return p?(p[0]*q[1]-p[1]*q[0])/(x*(q[1]-p[1])-z*(q[0]-p[0]))-.04:.001; // .04: inside the thickness of the hull's wall
+  };
+  const inner=spokes.map(start),xz=[],index=[],n=spokes.length;
+  for(let j=0,out=0;;j++){
+    spokes.forEach((a,i)=>{
+      xz.push([(inner[i]+out)*Math.cos(a),(inner[i]+out)*Math.sin(a)]);
+      const k=j*n+i,m=j*n+(i+1)%n;if(j)index.push(k-n,m-n,k,m-n,m,k);
+    });
+    if(out>radius)break;
+    out=out*1.04+.09;
+  }
+  const from=new T.Color(deep),to=new T.Color(light),water=new T.MeshStandardMaterial({vertexColors:true,roughness:.14});
+  water.name='SeaGlass';
+  const surface=sheet(name+'Sheet',xz,index,(x,z)=>from.clone().lerp(to,.55*noise(x*.13+40,z*.13+40)+.25*noise(x*.6+40,z*.6+40)),water);
+  // Foam is a thin rough crust. It breaks into lace as it sinks: no see-through shader has to reach Blender.
+  const white=new T.MeshStandardMaterial({vertexColors:true,roughness:.75}),drop=new T.MeshStandardMaterial({color:0xeaf6f8,roughness:.25});
+  white.name='Whitewater';drop.name='SwellDrops';
+  const splashes=hits.map((h,j)=>{
+    const R=2.6*h.radius,N=120,dry=([x,z])=>edges.length&&edges.every(([a,b])=>(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0])>0);
+    const place=[],faces=[],reach=(x,z)=>(Math.hypot(x-h.at[0],z-h.at[1])/R)**2;
+    for(let b=0;b<=N;b++)for(let a=0;a<=N;a++){
+      place.push([h.at[0]+R*(2*a/N-1),h.at[1]+R*(2*b/N-1)]);
+      const k=b*(N+1)+a;
+      if(a<N&&b<N)faces.push([k,k+N+1,k+1],[k+1,k+N+1,k+N+2]);
+    }
+    const at=(x,z,s)=>noise(x*s+50,z*s+50);
+    const lace=(x,z)=>{const f=.6*at(x,z,2.6)+.4*at(x,z,6.3);return .62*(1-Math.min(1,Math.abs(f-.5)*6))+.38*at(x,z,1.3)+.15*(at(x,z,13)-.5);};
+    const foam=sheet(name+'Foam'+j,place,faces.filter(f=>!f.some(i=>dry(place[i])||reach(...place[i])>1)).flat(),
+      (x,z)=>new T.Color(0x4f9fae).lerp(new T.Color(0xf4fbfc),ease(1.7*lace(x,z))),white,(x,z)=>.06*lace(x,z),(x,z)=>-.72*reach(x,z));
+    const rnd=randomStream(seed+j),ball=new T.IcosahedronGeometry(1,0).attributes.position,spots=[],speed=[];
+    for(let i=0;i<420;i++){
+      const a=rnd()*2*Math.PI,out=.25+rnd()*.35,s=.006+.022*rnd()**3,up=Math.sqrt(h.height/.5)*(1.6+3.4*rnd()),side=.3+1.5*rnd()**2;
+      for(let v=0;v<ball.count;v++){
+        spots.push(Math.cos(a)*out*h.radius+s*ball.getX(v),1.8*s*ball.getY(v),Math.sin(a)*out*h.radius+s*ball.getZ(v));
+        speed.push(...[Math.cos(a)*side,up,Math.sin(a)*side].map(v=>1.3*v)); // metres in its whole flight
+      }
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(spots,3));geo.computeVertexNormals();
+    geo.morphTargetsRelative=true;geo.morphAttributes={position:[new T.Float32BufferAttribute(speed,3)]};
+    const drops=mesh(T,root,name+'Drops'+j,geo,drop);
+    drops.userData.kreeluxParticle=true;drops.frustumCulled=false;moving.push(drops);
+    return {h,foam,drops};
+  });
+  function update(t){
+    const [cx,cz]=path(t);
+    for(const o of [surface,...splashes.map(s=>s.foam)]){
+      o.position.set(cx,0,cz);
+      const weight=o.morphTargetInfluences;
+      waves.forEach((w,j)=>{const a=w.x*cx+w.z*cz-w.w*t+w.p;weight[2*j]=(1+Math.cos(a))/2;weight[2*j+1]=(1+Math.sin(a))/2;});
+      hits.forEach((h,j)=>pushed(h,t).forEach((v,m)=>{weight[2*(waves.length+j)+m]=(1+v)/2;}));
+    }
+    for(const {h,foam,drops} of splashes){
+      const age=t-h.t,u=clamp(age/h.life),fly=age>0&&age<1.3?age:0;
+      foam.position.y=-.06*(1.2-1.1*ease(age/.2)+1.1*u*u);
+      foam.morphTargetInfluences[2*(waves.length+hits.length)]=(1-.7*(1-clamp(age/1.2))**2)**-2/12;
+      drops.morphTargetInfluences[0]=fly/1.3;
+      const [x,z]=path(h.t).map((v,i)=>v+h.at[i]);drops.position.set(x,sea(x,z,h.t)-4.905*fly*fly,z);
+      drops.scale.setScalar(fly?1:.0001);
+    }
+  }
+  // bakeAction carries places, turns and sizes. These are the tracks for the shapes: push them into its clip.
+  function tracks(count,fps,sample){
+    const times=Float32Array.from({length:count},(_,i)=>i/fps),values=moving.map(()=>[]);
+    times.forEach((_,i)=>{sample(i/fps,i);moving.forEach((o,j)=>values[j].push(...o.morphTargetInfluences));});
+    return moving.map((o,j)=>new T.NumberKeyframeTrack(o.uuid+'.morphTargetInfluences',times,values[j]));
+  }
+  update(0);
+  return {root,sheet:surface,animated:moving,sea,path,update,tracks};
+}
+
+// Lay a floating thing on the water: its height at the bow and at both sides of the stern. waterline: the height on the
+// model, in its own metres, up to which it stands in the water. Fix its place and yaw by the hull's hole, if there is one.
+export function ride(T,object,water,t,{length,width,waterline=0,yaw=0,at=water.path(t)}){
+  if(![length,width].every(v=>v>0&&Number.isFinite(v)))throw Error('A floating thing needs its length and width');
+  const a=.35*length,b=.35*width,turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw);
+  const [bow,left,right]=[[0,a],[b,-a],[-b,-a]].map(([x,z])=>{
+    const p=new T.Vector3(x,0,z).applyQuaternion(turn).add(new T.Vector3(at[0],0,at[1]));
+    p.y=water.sea(p.x,p.z,t);return p;
+  });
+  const up=new T.Vector3().crossVectors(left.clone().sub(bow),right.clone().sub(bow)).normalize();
+  object.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),up).multiply(turn);
+  object.position.copy(bow).multiplyScalar(2).add(left).add(right).multiplyScalar(.25).addScaledVector(up,-waterline);
+}

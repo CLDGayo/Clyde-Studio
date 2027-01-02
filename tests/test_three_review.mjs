@@ -81,6 +81,32 @@ try {
     symlinkSync(resolve(process.argv[2] || '.', 'node_modules'),join(root,'node_modules'),'dir');
     writeFileSync(join(root,'test.glb'),fixture());
     const [a,b] = take.shots;
+    assert.match(run({},'--native').stderr,/--native requires --frames/);
+    assert.match(run({},'--design','--native','--frames','still').stderr,/design/);
+    for (const profile of ['continuous','long']) {
+        const move = run({profile});
+        assert.equal(move.status,0,move.stderr);
+        rmSync(join(root,'review.html'));
+        assert.match(run({profile,shots:[a,{...b,cameraMode:'insert'}]}).stderr,/continuous path/i);
+    }
+    // An animated parent must actually carry the camera during its assigned shot.
+    writeFileSync(join(root,'scale.glb'),fixture(true,undefined,d=>{
+        d.animations[0].channels[0].target.path='scale';
+    }));
+    assert.match(run({profile:'continuous',glb:'scale.glb'}).stderr,/continuous path/i);
+    writeFileSync(join(root,'late.glb'),fixture(true,undefined,d=>{
+        // Discrete camera jump on the very last frame, with no movement in S01.
+        d.animations[0].samplers[0].interpolation='STEP';
+    }));
+    assert.match(run({profile:'continuous',glb:'late.glb'}).stderr,/S01 on the continuous path/i);
+    // A Float32 endpoint at 2882/24 rounds up by more than a microsecond.
+    // The previous move must not leak across the cut into a held final frame.
+    writeFileSync(join(root,'boundary.glb'),fixture(true,undefined,(d,bytes)=>{
+        bytes.writeFloatLE(2882/24,4);
+        d.accessors[0].max=[Math.fround(2882/24)];
+    }));
+    assert.match(run({profile:'continuous',glb:'boundary.glb',end:2883,
+        shots:[{...a,end:2882},{...b,start:2883,end:2883}]}).stderr,/S02 on the continuous path/i);
     for(const [edit,error] of [
         [{fps:23.98}, /fps/],
         [{width:1082}, /raster/],
@@ -102,6 +128,7 @@ try {
     // A still camera passes only when the plan says it stands still.
     writeFileSync(join(root,'still.glb'),fixture(true,undefined,d=>{d.nodes[0].children=[1];d.scenes[0].nodes.push(2)}));
     assert.match(run({glb:'still.glb'}).stderr,/Unanimated camera for S02/);
+    assert.match(run({profile:'continuous',glb:'still.glb',shots:[a,{...b,locked:true}]}).stderr,/continuous path/i);
     const stands = run({glb:'still.glb',shots:[a,{...b,locked:true,focus:[[4,3,.05]]}]});
     assert.equal(stands.status,0,stands.stderr);
     rmSync(join(root,'review.html'));
@@ -114,6 +141,7 @@ try {
     rmSync(join(root,'review.html'));
     // A still camera written on every frame has keys that never change. It stands still too.
     writeFileSync(join(root,'still.glb'),fixture(true,undefined,(d,bytes)=>bytes.writeFloatLE(-.75,20)));
+    assert.match(run({profile:'continuous',glb:'still.glb'}).stderr,/continuous path/i);
     const held = run({glb:'still.glb',shots:[a,b].map(s=>({...s,locked:true}))});
     assert.equal(held.status,0,held.stderr);
     rmSync(join(root,'review.html'));
@@ -161,6 +189,21 @@ try {
         /Part is over 2 km from the origin at frame 1/);
     assert(!readdirSync(root).includes('stopped'),'pictures were taken before the motion check');
     for (const name of ['review.html','stopped.ndjson']) rmSync(join(root,name));
+    const focus = [[1,2,.012],[3,3,.008]];
+    const full = run({shots:[{...a,focus},b]},'--frames','native','--native');
+    assert.equal(full.status,0,full.stderr);
+    const html = readFileSync(join(root,'review.html'),'utf8');
+    const cuts = JSON.parse(html.match(/const cuts = (.+);/)[1]);
+    assert.deepEqual(cuts.map(cut=>cut.focus),[focus,undefined]);
+    const native = JSON.parse(readFileSync(join(root,'native','capture.json')));
+    assert.deepEqual(native.raster,[take.width,take.height]);
+    assert.equal(Object.keys(native.frames).length,8);
+    for (const file of Object.keys(native.frames)) {
+        const png = readFileSync(join(root,'native',file));
+        assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[take.width,take.height]);
+    }
+    rmSync(join(root,'review.html'));
+    assert.match(run({},'--native','--frames','native').stderr,/fresh, distinct/);
     const valid = run({},'--frames','frames','--reference','world.ndjson');
     assert.equal(valid.status,0,valid.stderr);
     assert.doesNotMatch(readFileSync(join(root,'review.html'),'utf8'), /<script>throw 1/);
@@ -181,7 +224,7 @@ try {
     assert.notEqual(run({}).status,0);
     if(!keep) rmSync(join(root,'review.html'));
     assert.notEqual(run({},'--frames','frames').status,0);
-    console.log('PASS: import and distance faults named before capture, static and animated design views, clip, routes, unsafe text, frame range, capture, dimensions, overwrite guards');
+    console.log('PASS: import and distance faults named before capture, static and animated design views, clip, focus routes, unsafe text, frame range, quarter and native captures, overwrite guards');
 } finally {
     if(!keep) rmSync(root,{force:true,recursive:true});
 }

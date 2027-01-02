@@ -2,7 +2,7 @@
 
 Blender -b FILE.blend --python-exit-code 1 --python motion_audit.py -- --out REPORT.json \
     [--start N --end N --step N --shots manifest.json --shot-ids REGEX --rigs REGEX --allow-hold START-END ...
-     --allow-glide START-END[:RIG_REGEX] ... --allow-snap START-END ...]
+     --allow-glide START-END[:RIG_REGEX] ... --allow-snap START-END ... --hero REGEX]
 
 Each shot is sampled once per frame and its history resets at the cut. Limits are
 per second and use the scene fps. Exits 1 when status is fail. Never saves the .blend.
@@ -25,6 +25,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apply_verified_action import action_curves  # noqa: E402
+from targets import LIMITS, episode, is_long, is_new, judge, reasons  # noqa: E402
 from world_state import _belongs, render_object_names  # noqa: E402
 
 THRESHOLDS = {
@@ -41,6 +42,7 @@ THRESHOLDS = {
     "lens_rate_mm_s": 60.0, "camera_moving_fraction": 0.8,
     "hold_warn_s": 0.4, "hold_fail_s": 1.0,
 }
+ACTING_TURN = 10.0  # degrees a second. An arm's end then moves 0.07 body heights/s. The hero share was measured with it
 KEY_CONTROLS = {"Lowertorso", "Uppertorso", "Head", "IkFeet.L", "IkFeet.R", "IkArm.L", "IkArm.R", "Master", "Root"}
 CORE = re.compile(r"(?i)^(head|lowertorso|uppertorso|hips?|pelvis|root|master|torso)$")
 FOOT = re.compile(r"(?i)^foot[._ ]?[lr]$")
@@ -48,6 +50,7 @@ FACE = re.compile(r'(?i)\["[^"]*(face|expression|talk|mouth|viseme)[^"]*"\]$')
 BODY = re.compile(r'^(pose\.bones\["[^"]+"\]\.)?(location|rotation_euler|rotation_quaternion|rotation_axis_angle|scale)$')
 STAGING = re.compile(r'^(pose\.bones\["[^"]+"\]\.)?(location|rotation_euler|rotation_quaternion)$')
 BONE = re.compile(r'^pose\.bones\["(.+?)"\]')
+TORSO = re.compile(r"(?i)^(.+)_(torso|chest)$")  # under NAME_ROOT: a person of a Three.js take, not a box called chest
 DOWN = Vector((0.0, 0.0, -1.0))
 
 
@@ -269,7 +272,14 @@ def _sole(ft, ev):
     return [mw @ verts[i].co for i in index]
 
 
-def _sample(shot, rig_re, step):
+def _in_picture(scene: bpy.types.Scene, cam: bpy.types.Object, ob: bpy.types.Object) -> bool:
+    """Whether the object's box reaches into the picture. A sea does, though its middle lies behind the camera."""
+    corners = [world_to_camera_view(scene, cam, ob.matrix_world @ Vector(c)) for c in ob.bound_box]
+    sides = zip(*((v.z, v.x * v.z, (1 - v.x) * v.z, v.y * v.z, (1 - v.y) * v.z) for v in corners))
+    return all(max(side) > 0 for side in sides)   # no side of the picture has all eight corners outside
+
+
+def _sample(shot, rig_re, step, shapes=False):
     scene, cam = shot["scene"], shot["camera"]
     layer = bpy.context.view_layer if scene == bpy.context.scene else scene.view_layers[0]
     frames = list(range(shot["start"], shot["end"] + 1, step))
@@ -304,6 +314,8 @@ def _sample(shot, rig_re, step):
     visible = render_object_names(layer)
     owned = {r.name: [o for o in scene.objects if o.type == "MESH" and o.name in visible and _belongs(r, o)] for r in rigs}
     visible |= {name for name, meshes in owned.items() if meshes}
+    shaped = [o for o in scene.objects if o.name in visible and getattr(o.data, "shape_keys", None)] if shapes else []
+    keys, waves = {}, []  # shape key values by object, and whether a visible object changes shape on each sample
     def shown(o, ev):  # a foot mesh rendered this frame: never the unposed cage or a hidden costume swap's stale shoe
         return ev.is_evaluated and not ev.hide_render and o.name in visible
     for f in frames:
@@ -337,6 +349,12 @@ def _sample(shot, rig_re, step):
             rig_mw[rig.name].append(evals[rig.name].matrix_world.copy())
             rest[rig.name].append(all(abs(v - (i == j)) < 1e-4 for pb in evals[rig.name].pose.bones
                                       for i, row in enumerate(pb.matrix_basis) for j, v in enumerate(row)))
+        waves.append(False)
+        for o in shaped:
+            now = [k.value for k in o.data.shape_keys.evaluated_get(dg).key_blocks if not k.mute]
+            changed, ev = any(abs(a - b) > 1e-5 for a, b in zip(keys.get(o.name, now), now)), o.evaluated_get(dg)
+            keys[o.name] = now
+            waves[-1] = waves[-1] or changed and not ev.hide_render and _in_picture(scene, ce, ev)
         placed = []
         for o, centre, radius in supports:
             mw = o.evaluated_get(dg).matrix_world.copy()
@@ -371,7 +389,7 @@ def _sample(shot, rig_re, step):
             ft["hgap"].append(None if hit_z is None else head.z - hit_z)
             ft["support"].append(None if support is None else (support[0], ft["local"] @ support[1]))
             ft["seen"].append(ft["rig"].name in visible and shows[ft["rig"].name] and seen(centre))
-    return frames, tracks, feet, cam_s, rest, rig_mw, rigs, visible
+    return frames, tracks, feet, cam_s, rest, rig_mw, rigs, visible, waves
 
 
 # ---------------------------------------------------------------- per-shot checks
@@ -412,8 +430,22 @@ def _covers(track, frame):
     return before[-1].extrapolation != "NOTHING" if before else bool(strips) and strips[0].extrapolation == "HOLD"
 
 
-def _audit_shot(shot, events, rig_re, step, th, allow, glides, snaps, out):
-    frames, tracks, feet, cam, rest, rig_mw, rigs, visible = _sample(shot, rig_re, step)
+def _people(scene: bpy.types.Scene, rigs: list, tracks: list[dict]) -> dict[str, list[dict]]:
+    """Each person's tracks by name: an armature with a torso bone, or the objects of a body from a Three.js take."""
+    people = {r.name: [t for t in tracks if t["rig"] == r.name] for r in rigs
+              if any("torso" in b.name.lower() for b in r.data.bones)}
+    for o in scene.objects:
+        if match := TORSO.match(o.name):
+            root = o.parent
+            while root and root.name.lower() != f"{match[1]}_root".lower():
+                root = root.parent
+            if root:
+                people[match[1]] = [t for t in tracks if not t["rig"] and _belongs(root, scene.objects[t["object"]])]
+    return people
+
+
+def _audit_shot(shot, events, rig_re, step, th, allow, glides, snaps, out, missed, acting):
+    frames, tracks, feet, cam, rest, rig_mw, rigs, visible, waves = _sample(shot, rig_re, step, bool(missed))
     scene, sid = shot["scene"], shot["id"]
     fps = scene.render.fps / scene.render.fps_base
     dt, n, eps = step / fps, len(frames), th["static_eps_m"]
@@ -641,18 +673,30 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, snaps, out):
     fraction = sum(moving) / (n - 1) if n > 1 else 0.0
     if fraction < th["camera_moving_fraction"]:
         add("STATIC_CAMERA", "warn", frames[0], cname, None, fraction, th["camera_moving_fraction"], "fraction", True,
-            f"camera moves in {fraction:.0%} of frames; the long-take profile wants 95%, a planned still shot wants none")
+            f"camera moves in {fraction:.0%} of frames; " + (
+                f"a new video wants {LIMITS['camera-moves'][1]}% of its time, and a still shot its reason in plan 08" if missed
+                else "the long-take profile wants 95%, a planned still shot wants none"))
 
-    # dead holds
-    still = [i > 0 and not moving[i] and not talk[i] and not any(t["seen"][i] and t["v"][i] * dt > eps for t in tracks)
+    # dead holds. A new video also counts a part that turns about its own point and shape keys that change
+    still = [i > 0 and not moving[i] and not talk[i] and not waves[i]
+             and not any(t["seen"][i] and (t["v"][i] * dt > eps or missed and t["turn"][i] * t["length"] > eps)
+                         for t in tracks)
              and not any(lo <= frames[i] <= hi for lo, hi in allow) for i in range(n)]
     dead = set()
     for a, b in _runs(still):
         secs = (b - a + 1) * dt
         if secs >= th["hold_warn_s"]:
             dead.update(range(a, b + 1))
-            add("DEAD_HOLD", "fail" if secs >= th["hold_fail_s"] else "warn", frames[a - 1], cname, None, secs,
-                th["hold_fail_s"] if secs >= th["hold_fail_s"] else th["hold_warn_s"], "s", True,
+            stop, long = missed and missed("longest-stop", secs), secs >= th["hold_fail_s"]
+            if stop:
+                add("STOPPED_PICTURE", stop, frames[a - 1], cname, None, secs, LIMITS["longest-stop"][2], "s", True,
+                    f"camera and everything on screen are still over frames {frames[a - 1]}-{frames[b]}; let someone "
+                    "act or the camera drift, or pass the hold that plan 08 names as --allow-hold")
+                if stop == "fail" or not long:   # over a note the older rule still decides
+                    continue
+            long = long and (stop or not missed)   # a written reason leaves a warning
+            add("DEAD_HOLD", "fail" if long else "warn", frames[a - 1], cname, None, secs,
+                th["hold_fail_s"] if long else th["hold_warn_s"], "s", True,
                 f"camera and every on-screen rig and prop are frozen over frames {frames[a - 1]}-{frames[b]}")
 
     # frozen rigs under a live camera: body pose (root, bone heads, tails and turns) still, face swaps aside
@@ -668,6 +712,26 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, snaps, out):
                     any(t["seen"][k] for t in mine for k in range(a - 1, b + 1)),
                     f"rig body is frozen over frames {frames[a - 1]}-{frames[b]}; add an idle layer (apply_idle) "
                     "or pass the planned freeze as --allow-hold")
+
+    # how much each person on screen acts, in steps of 1/6 s: a part turns or travels
+    back = max(1, round(fps / 6 / step))
+    pace, turning = th["moving_speed_m_s"] * back * dt, math.radians(ACTING_TURN) * back * dt
+    for name, parts in _people(scene, rigs, tracks).items() if missed else ():
+        rests = []
+        for i in range(back, n, back):
+            j = i - back
+            acts = any(t["shown"][j] and t["shown"][i] and (_rotvec(t["rot"][j], t["rot"][i]).length > turning or max(
+                (b - a).length for a, b in zip(t["pos"][j], t["pos"][i])) > pace) for t in parts)
+            seen = any(t["seen"][i] for t in parts)
+            if seen:
+                acting.setdefault(name, []).append((back * dt, acts))
+            rests.append(seen and not acts and not any(lo <= frames[i] <= hi for lo, hi in allow))
+        a, b = max(_runs(rests), key=lambda run: run[1] - run[0], default=(0, -1))
+        secs = (b - a + 1) * back * dt
+        if severity := missed("pose", secs):
+            add("LONG_POSE", severity, frames[a * back], name, None, secs, LIMITS["pose"][2], "s", True,
+                f"keeps one pose over frames {frames[a * back]}-{frames[(b + 1) * back]}; "
+                "give it a glance, a step or a turn")
 
     # one glitch, one code: drop pops explained by a rest snap, a flip, a whole-rig jump, stepping or a camera step
     flips = {(f["object"], f["bone"], f["frame"]) for f in found if f["code"] == "ROT_FLIP"} - moved
@@ -739,12 +803,14 @@ def _audit_shot(shot, events, rig_re, step, th, allow, glides, snaps, out):
 # ---------------------------------------------------------------- API
 
 def audit_motion(*, scene=None, start=None, end=None, step=1, shots=None, rigs=None, thresholds=None, blend_path=None,
-                 shot_ids=None, allow_holds=(), allow_glides=(), allow_snaps=()):
+                 shot_ids=None, allow_holds=(), allow_glides=(), allow_snaps=(), hero=None):
     """Audit motion continuity and return the kreelux.motion_audit v1 report dict.
 
     allow_holds: (start, end) planned freezes. allow_glides: (start, end, rig regex or None) story glides from the
     approved plan (skating, ice, riding); FOOT_SLIDE is not reported there for matching rigs, FOOT_FLOAT still is.
     allow_snaps: (start, end) crash-ins named in the approved plan; CAMERA_JERK and lens speed are not reported there, CAMERA_JITTER still is.
+    hero: regex (capitals or not) on the person whose moving share is reported; without it, whoever is on screen longest.
+    A file in the episode folder of a new video (targets.py) also gets STOPPED_PICTURE, LONG_POSE and HERO_STILL.
     """
     if blend_path and Path(blend_path).resolve() != Path(bpy.data.filepath or "-").resolve():
         bpy.ops.wm.open_mainfile(filepath=str(blend_path), load_ui=False)
@@ -765,19 +831,46 @@ def audit_motion(*, scene=None, start=None, end=None, step=1, shots=None, rigs=N
     events = {}
     findings, shot_reports = [], []
     current = {r["scene"].name: r["scene"].frame_current for r in rows}
+    path = Path(bpy.data.filepath) if bpy.data.filepath else None
+    folder, first, acting = path and episode(path), rows[0]["scene"], {}
+    let = reasons(folder) if folder else {}
+    long = folder and is_long(folder, (first.frame_end - first.frame_start + 1) * first.render.fps_base / first.render.fps)
+
+    def missed(check: str, value: float) -> str | None:
+        """The severity of a miss, None when the number is met or a reason is written."""
+        return {"miss": "fail", "note": "warn"}.get(judge(check, round(value, 3), let, long)["status"])
+    if not folder or not is_new(folder):  # a rig or a set on its own is no film
+        missed = None
     try:
         for row in rows:
             if row["scene"].name not in events:
                 events[row["scene"].name] = _curve_events(row["scene"], cuts.get(row["scene"].name, set()))
-            shot_reports.append(_audit_shot(row, events[row["scene"].name], rig_re, step, th, allow, glides, snaps, findings))
+            shot_reports.append(_audit_shot(row, events[row["scene"].name], rig_re, step, th, allow, glides, snaps,
+                                            findings, missed, acting))
     finally:  # leave every audited scene on the frame it was on
         for name, frame in current.items():
             bpy.data.scenes[name].frame_set(frame)
+    star = None
+    named = {name: steps for name, steps in acting.items() if re.search(hero or "", name, re.IGNORECASE)}
+    if hero and missed and not named:
+        print(f"--hero {hero}: nobody on screen has that name, so nobody's moving time was looked at. "
+              f"On screen: {', '.join(sorted(acting)) or 'nobody'}.", flush=True)
+    if named:
+        name, steps = max(named.items(), key=lambda item: len(item[1]))
+        seconds = sum(s for s, _ in steps)
+        share = sum(s for s, acts in steps if acts) / seconds * 100
+        star = {"object": name, "seconds": round(seconds, 2), "value": round(share, 1)}
+        if severity := missed("hero-moves", star["value"]):
+            low = LIMITS["hero-moves"][1]
+            findings.append({"code": "HERO_STILL", "severity": severity, "frame": rows[0]["start"],
+                             "shot": rows[0]["id"], "object": name, "bone": None, "value": star["value"],
+                             "limit": float(low), "unit": "%", "on_screen": True,
+                             "detail": f"{name} moves in {star['value']}% of {star['seconds']} s on screen; "
+                                       f"at least {low}% is wanted"})
     findings.sort(key=lambda f: (f["frame"], f["code"], f["object"]))
     by_code = {}
     for f in findings:
         by_code[f["code"]] = by_code.get(f["code"], 0) + 1
-    path = Path(bpy.data.filepath) if bpy.data.filepath else None
     digest = None
     if path and path.is_file():
         h = hashlib.sha256()
@@ -785,12 +878,11 @@ def audit_motion(*, scene=None, start=None, end=None, step=1, shots=None, rigs=N
             for chunk in iter(lambda: fh.read(1 << 20), b""):
                 h.update(chunk)
         digest = h.hexdigest()
-    first = rows[0]["scene"]
     fail = sum(f["severity"] == "fail" for f in findings)
     return {"tool": "kreelux.motion_audit", "version": 1, "blend": bpy.data.filepath, "blend_sha256": digest,
             "scene": first.name, "fps": first.render.fps / first.render.fps_base,
             "range": [min(r["start"] for r in rows), max(r["end"] for r in rows)], "step": step, "thresholds": th,
-            "shots": shot_reports, "findings": findings,
+            "shots": shot_reports, **({"hero": star} if star else {}), "findings": findings,
             "summary": {"fail": fail, "warn": len(findings) - fail, "by_code": by_code}, "status": "fail" if fail else "pass",
             "allowed": {"holds": [list(w) for w in allow], "glides": [list(w) for w in glides],
                         "snaps": [list(w) for w in snaps]}}
@@ -811,6 +903,7 @@ def main():
                         help="a story glide named in the approved shot plan")
     parser.add_argument("--allow-snap", action="append", default=[], metavar="START-END",
                         help="a camera crash-in named in the approved shot plan")
+    parser.add_argument("--hero", help="regex on the person whose moving share is reported; default: on screen longest")
     args = parser.parse_args(argv)
     holds, glides, snaps = [], [], []
     for flag, texts, spans in (("--allow-hold", args.allow_hold, holds), ("--allow-snap", args.allow_snap, snaps)):
@@ -825,7 +918,8 @@ def main():
             raise ValueError(f"--allow-glide {text!r} must look like START-END or START-END:RIG_REGEX, for example 120-180:SKATER.")
         glides.append((int(match[1]), int(match[2]), match[3]))
     report = audit_motion(start=args.start, end=args.end, step=args.step, shots=args.shots, rigs=args.rigs,
-                          shot_ids=args.shot_ids, allow_holds=holds, allow_glides=glides, allow_snaps=snaps)
+                          shot_ids=args.shot_ids, allow_holds=holds, allow_glides=glides, allow_snaps=snaps,
+                          hero=args.hero)
     Path(args.out).write_text(json.dumps(report, indent=1))
     print("MOTION_AUDIT", report["status"], json.dumps(report["summary"]))
     if report["status"] == "fail":

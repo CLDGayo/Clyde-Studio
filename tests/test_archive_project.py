@@ -31,7 +31,13 @@ with TemporaryDirectory() as temp:
                        "Film/04_three/take-r10/new.json": "new", "Film/04_three/snd-r2/table.json": "sounds",
                        "Film/11_finish/README.md": "The final sound was built from snd-r2. Look: ../Other Film/look.json, /private/tmp/x/run.sh",
                        "Film/04_three/numbers.json": json.dumps([i / 1000 for i in range(200_000)]), "Film/node_modules/x.js": "x",
-                       "Other Film/look.json": "{}", "skill/SKILL.md": "skill"}.items():
+                       "Film/03_audio/sfx.wav": "episode stem", "Film/03_audio/sfx.json": "episode cues",
+                       "Film/04_three/assets/actions-motion/1.13/animations/luw.json": "episode motion",
+                       "Other Film/look.json": "{}", "skill/SKILL.md": "skill",
+                       "skill/assets/actions-motion/1.13/animations/luw.json": "master motion",
+                       "skill/assets/minecraft-sounds/index.json": "master index",
+                       "skill/assets/minecraft-sounds/files/creeper_hurt1.ogg": "master effect",
+                       "skill/assets/actions-and-stuff/1.13-x64/models/fox.glb": "library master"}.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text)
     (film / "05_output/upload").mkdir()
@@ -48,7 +54,12 @@ with TemporaryDirectory() as temp:
 
     use()
     keep, out, idle = tool.walk(film)
-    assert sorted(keep) == ["04_three/numbers.json", "04_three/take-r10/new.json", "05_output/final.mp4", "11_finish/README.md",
+    shared = {name for name, _ in tool.sources(film, keep) if name.startswith(tool.SHARED + "/")}
+    assert shared == {f"{tool.SHARED}/SKILL.md"}, shared
+    assert (tool.SKILL / "assets/actions-and-stuff/1.13-x64/models/fox.glb").read_text() == "library master"
+    assert sorted(keep) == ["03_audio/sfx.json", "03_audio/sfx.wav", "04_three/assets/actions-motion/1.13/animations/luw.json",
+                            "04_three/numbers.json", "04_three/take-r10/new.json",
+                            "05_output/final.mp4", "11_finish/README.md",
                             "qa/archive.json", "qa/log.md"], keep
     assert (out["older take"]["files"], out["older take"]["bytes"]) == (2, 3), "one file with two names was counted twice"
     assert out["second name"]["bytes"] == 0, "a second name of a kept file frees nothing"
@@ -116,7 +127,14 @@ with TemporaryDirectory() as temp:
     for z in zips:
         zipfile.ZipFile(z).extractall(restored)
     assert (restored / tool.SHARED / "SKILL.md").read_text() == "skill"
-    assert said(tool.compare, restored, archive) == ("All 8 files match.\n", None)
+    assert not (restored / tool.SHARED / "assets/minecraft-sounds").exists()
+    assert not (restored / tool.SHARED / "assets/actions-motion").exists()
+    assert (tool.SKILL / "assets/actions-motion/1.13/animations/luw.json").read_text() == "master motion"
+    assert (restored / "Film/04_three/assets/actions-motion/1.13/animations/luw.json").read_text() == "episode motion"
+    assert (tool.SKILL / "assets/minecraft-sounds/files/creeper_hurt1.ogg").read_text() == "master effect"
+    assert (restored / "Film/03_audio/sfx.wav").read_text() == "episode stem"
+    assert (restored / "Film/03_audio/sfx.json").read_text() == "episode cues"
+    assert said(tool.compare, restored, archive) == ("All 11 files match.\n", None)
     text, stop = said(tool.compare, root, archive)
     assert stop is None and "original project" in text and "Changed" not in text, text
     (film / "04_three/take-r1/same.json").write_text("newer")

@@ -23,13 +23,23 @@ Use the IDs in the first column. **E** means editorial judgment. **Both** means 
 | `emotion` Emotional engagement | 8 | E | Vulnerability or a bond changes a decision and earns a visible response. | Feeling stated without response. | No personal cost or feeling. |
 | `progression` Narrative progression | 8 | Both | Pressure changes by the middle. Each gap over 12s has an intentional hold or readable action. | One unexplained lull. | Repeated static exposition. |
 | `payoff` Foreshadowing and payoff | 9 | Both | Visible clue returns with changed meaning and supports the outcome. | Late or underused clue. | Unsupported solution. |
-| `ending` Ending satisfaction | 5 | E | Core question answered. Last image shows a changed state. | Exposition alone resolves it. | Core question accidentally left open. |
+| `ending` Ending satisfaction | 5 | E | Core question answered. Last image shows a changed state and still moves. In a series it opens a bigger question. | Exposition alone resolves it. | Core question accidentally left open. |
 | `originality` Originality | 4 | E | Independent premise, world, character roles and solution compared with references and recent stories. Keep the series cast. For a story that [follows a source](story-and-voice.md#follow-what-the-user-gives-you), likeness to it is the goal: pass when the narration, pictures and sound are our own and nothing outside the source was added. | Familiar combination needs a different choice or cost. | Distinctive sequence or borrowed expression repeated. |
 | `visual` Visual engagement | 6 | Both | Three long passages each reveal a focal detail or justify a pause. | One passage lacks purpose. | Two or more unmotivated stretches. |
 | `camera` Cinematography | 5 | Both | Spatial orientation, scale change and hero cue visibility all read. | One ambiguous angle. | Action obscured or disorienting. |
 | `animation` Animation | 6 | Both | Contact, weight and reactions read at speed on three critical cues. | One minor drift. | Important action physically unreadable. |
 | `narration` Narration | 5 | Both | Approved profile, intelligible key lines and purposeful opening and closing pace. | One rushed section. | Meaning lost to speed or gaps. |
 | `audio` Audio design | 4 | Both | Clear speech, motivated accents, safe peaks, legible synchronized captions. | One distracting mix or text issue. | Clipping or masked information. |
+
+## Counted rows
+
+A [new video](targets.md#which-videos) has four rows that are counted, not judged: words whose thing is in the picture, places, actions a minute and the share of talk. They carry no points. A [missed one](targets.md#target-stop-line-and-reason) without a reason keeps the verdict at a warning at best. `plan_counts.py` writes them and `--counts` sets them beside the score. An older video or a calm Short has no counts, so leave out `--counts`.
+
+```sh
+python3 scripts/plan_counts.py story EPISODE --seconds 140 --json EPISODE/qa/story_counts.json
+printf '%s\n' '{"hook":"pass","payoff":"warning","audio":null}' | \
+  python3 scripts/retention_score.py script --revision example-draft --counts EPISODE/qa/story_counts.json
+```
 
 ## Calculate and report
 

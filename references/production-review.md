@@ -1,6 +1,6 @@
 # Step 12 — Production Review and Skill Improvement
 
-Run this once for the full cut that passed the [finish line](finish-line.md), or the strict checks of an episode animated in Blender, before Step 13. On resume or rerender, reuse the matching record. If a blocking defect remains, return to its owning step and follow the existing repair limits and Step 11 checks. An excerpt cannot complete Step 12.
+Run this once for the full cut that passed the [finish line](finish-line.md) or [the Three.js finish](three-finish.md), or the strict checks of an episode animated in Blender, before Step 13. On resume or rerender, reuse the matching record. If a blocking defect remains, return to its owning step and follow the existing repair limits and Step 11 checks. An excerpt cannot complete Step 12.
 
 For a requested retrospective on an older production, match the steps by name. Include relevant export failures from the production log. If the full-cut evidence is missing, stale or skipped, keep a clearly labeled historical note in project QA. Use verified lessons for future runs. Leave the formal record and export gate closed until the approved cut passes the required checks. Keep any exceptions specific to their original cut.
 

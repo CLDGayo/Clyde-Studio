@@ -26,7 +26,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from delivery_format import verify_format  # noqa: E402
-from far_detail import Watch, far_detail, share_materials  # noqa: E402
+from far_detail import Watch, far_detail, share_materials, stay_whole  # noqa: E402
 from fast_eevee_scene import (  # noqa: E402
     SAMPLES,
     TRIANGLE_BUDGET,
@@ -35,18 +35,20 @@ from fast_eevee_scene import (  # noqa: E402
     configure_scene,
     evaluate_render_graph,
     triangles_in_graph,
+    triangles_in_picture,
 )
 from finish_gate import FinishBlocked, check as check_finish, runs, unjudged  # noqa: E402
 from prepreview_audit import blueprint_approval_path, require_pass, visual_findings  # noqa: E402
 from prepreview_framing import SURFACES, _bounds, _pictured_instances, _screen_rect  # noqa: E402
 from production_blueprints import _read_json as read_json, _sha256 as file_sha256, verify_approval  # noqa: E402
 from production_review import FINISH, verify_review  # noqa: E402
+from targets import is_new  # noqa: E402
 from three_workprint import inputs as take_inputs  # noqa: E402
 from world_state import load_world_state, render_object_names  # noqa: E402
 
 
 TIMED_FRAMES = 10
-CAP_SECONDS = 7200
+CAP_SECONDS = 14400
 PREVIEW_SAMPLES = 2
 STILLS = 8  # runs of at least this many frames in which nothing changes are drawn once; 0 draws every frame
 FRAME_DIGITS = 6
@@ -239,6 +241,15 @@ def verify_three_route(plan_path, plan, blend, fps, mode):
         if changed := [key for key, value in picture.items() if reviewed.get(key) != value]:
             raise ValueError(f'The plan changed after its preview was reviewed ({", ".join(changed)}). Preview and review it again.')
         verify_review(review_path.parent)
+    if is_new(plan_path):
+        events = read_json(take_path.parent / take['events'])['events'] if 'events' in take else ()
+        for shot in plan['shots']:
+            owner = next(s for s in take['shots'] if s['id'] == shot['take_shot'])
+            if row := stay_whole(take, events, plan, owner, shot, rows or ()):
+                shot['audit'] = row
+        if 'audit' not in shot:
+            print('Nothing far off gets lighter: list the palms of the cast (CLYDE_palmL) in the controls of the take.',
+                  flush=True)
     return take_path, rows, picture
 
 
@@ -349,7 +360,7 @@ def inspect_picture_frame(scene, layer, ledger, shot, frame, render_names, check
             code, detail, names = findings[0]
             subjects = f" ({', '.join(names)})" if names else ""
             raise ValueError(f"{shot['id']} f{frame} {code}: {detail}{subjects}")
-        return triangles
+        return triangles, triangles_in_picture(graph) if check_shadow_key else None
 
     return evaluate_render_graph(scene, layer, inspect)
 
@@ -419,17 +430,22 @@ def inspect_geometry(plan, samples, fps, window, ledger, trial_frame=None):
                 if kinds - {'Scene'}:  # the triangle probe marks the scene itself
                     changed.add(frame)
                 start = time.perf_counter()
-                triangles = inspect_picture_frame(scene, layer, ledger, shot, frame, render_names, frame in frames)
+                triangles, pictured = inspect_picture_frame(scene, layer, ledger, shot, frame, render_names,
+                                                            frame in frames)
                 triangle_probe_seconds = time.perf_counter() - start
                 if frame not in frames:
                     continue
                 row = dict(shot=shot['id'], scene=scene.name, frame=frame, triangles=triangles,
+                           triangles_in_picture=pictured,
                            frame_set_seconds=frame_set_seconds, triangle_probe_seconds=triangle_probe_seconds,
                            shadow_key=shot['shadow_key'], shadow_ray_count=scene.eevee.shadow_ray_count,
                            shadow_step_count=scene.eevee.shadow_step_count,
                            culled_collections=shot['cull_collections'], over_budget=False)
                 rows.append(row)
             shot['still'] = still_runs(first, last, changed)
+        most, inside = (max(row[key] for row in rows if row['shot'] == shot['id'])
+                        for key in ('triangles', 'triangles_in_picture'))
+        print(f'Triangles {shot["id"]}: {most:,} switched on, {inside:,} inside the picture', flush=True)
     return rows
 
 
@@ -515,6 +531,7 @@ def project_seconds(timings, frame_count):
 
 
 def benchmark(window, frame_count, report, output, samples, fps, ledger):
+    """Time the heavy shot. Its speed stands for that shot alone, so only shot_costs() can stop a film."""
     shot, first, last = window
     writes = []
 
@@ -532,15 +549,9 @@ def benchmark(window, frame_count, report, output, samples, fps, ledger):
     if len(writes) != TIMED_FRAMES + 1:
         raise RuntimeError('Blender did not report a completed PNG write for all benchmark frames.')
     timings = [last_write - previous for previous, last_write in zip(writes, writes[1:])]
-    estimate = project_seconds(timings, frame_count)
     report['benchmark'] = dict(shot=shot['id'], warmup_frame=first, warmup_seconds=writes[0] - start,
                                timed_range=[first + 1, last], seconds_per_frame=timings,
-                               projected_seconds=estimate, cap_seconds=CAP_SECONDS)
-    print(f'Projected local render time: {estimate:.1f}s for {frame_count} frames.', flush=True)
-    if estimate > CAP_SECONDS:
-        report['status'] = 'blocked_render_budget'
-        raise RuntimeError('Projection exceeds 2 hours. Review the reported frame-set times, triangle counts, '
-                           'and setting shadow keys. Profile the heavy shot and ask the user before full export.')
+                               projected_seconds=project_seconds(timings, frame_count), cap_seconds=CAP_SECONDS)
 
 
 def encode(ffmpeg, folder, output, start, count, fps, audio):
@@ -572,17 +583,18 @@ def encode(ffmpeg, folder, output, start, count, fps, audio):
 
 
 def shot_rates(shots, output, samples, fps, ledger):
-    """Seconds per frame in every shot, from up to six timed frames each. One slow shot says nothing about the others:
-    a dark bedroom that opened a film took twice as long per frame as the rest and stopped an export that fitted."""
-    rates = {}
+    """Seconds per frame in every shot, from up to six timed frames each, and the seconds each takes to load. One slow
+    shot says nothing about the others: a dark bedroom that opened a film took twice as long per frame as the rest and
+    stopped an export that fitted."""
+    rates, loads = {}, {}
     for shot in shots:
         writes, times = [], []
 
         def written(_scene):
             writes.append(time.perf_counter())
 
-        for share in (0.2, 0.7):
-            first = shot['start'] + int((shot['end'] - shot['start']) * share)
+        # In a shot of one or two frames both places are its first frame, and Blender draws no frame twice.
+        for first in sorted({shot['start'] + int((shot['end'] - shot['start']) * share) for share in (0.2, 0.7)}):
             folder = output / 'speed' / f'{shot["id"]}_{first}'
             folder.mkdir(parents=True, exist_ok=True)
             writes.clear()
@@ -592,13 +604,13 @@ def shot_rates(shots, output, samples, fps, ledger):
                 render_span(shot, first, min(first + 3, shot['end']), folder, samples, fps, ledger)
             finally:
                 bpy.app.handlers.render_write.remove(written)
+            loads.setdefault(shot['id'], writes[0] - began)
             # The first frame also loads the shot. It counts only when the shot has no other.
             times += [b - a for a, b in zip(writes, writes[1:])] or [writes[0] - began]
-            if first == shot['end']:
-                break
         rates[shot['id']] = sum(times) / len(times)
-        print(f'Speed {shot["id"]}: {rates[shot["id"]]:.2f} s a frame', flush=True)
-    return rates
+        loads[shot['id']] = max(0.0, loads[shot['id']] - rates[shot['id']])
+        print(f'Speed {shot["id"]}: {rates[shot["id"]]:.2f} s a frame, {loads[shot["id"]]:.1f} s to load', flush=True)
+    return rates, loads
 
 
 def project_cut(elapsed, done, rest):
@@ -606,18 +618,33 @@ def project_cut(elapsed, done, rest):
     return elapsed + rest * max(1.0, elapsed / done if done else 1.0)
 
 
+def shot_costs(shots, report):
+    """Expected seconds of each shot: its own speed times its own frames, plus its loading. The heavy shot costs at least
+    its benchmark speed: in a long take its worst part lies between the few frames timed for the others."""
+    timed, loads = report['shot_rates'], report['shot_loads']
+    benchmark_rate = report['benchmark']['projected_seconds'] / report['frame_count']
+    heavy = report['benchmark'].get('shot')
+
+    def costs(rates):
+        return {shot['id']: rates[shot['id']] * (shot['end'] - shot['start'] + 1) + loads[shot['id']] for shot in shots}
+
+    cost = costs({**timed, heavy: max(timed[heavy], benchmark_rate)} if heavy in timed else timed)
+    total = report['forecast_seconds'] = sum(cost.values())
+    if total > CAP_SECONDS:
+        report['status'] = 'blocked_render_budget'
+        note = '' if sum(costs(timed).values()) > CAP_SECONDS else (
+            f'{heavy} counts at its benchmark speed, {benchmark_rate:.2f}s a frame. '
+            'If only a part of it is that slow, give that part its own shot in the plan. ')
+        raise RuntimeError(f'Every shot at its own measured speed needs {total:.0f}s, over the {CAP_SECONDS / 3600:g}-hour budget. '
+                           f'{note}Ask the user before the full export.')
+    return cost
+
+
 def render_cut(shots, report, output, samples, fps, ledger):
     folder = output / 'frames'
     folder.mkdir()
-    frame_count = report['frame_count']
-    rates = report.get('shot_rates') or {}
-    benchmark_rate = report['benchmark']['projected_seconds'] / frame_count
-    cost = {shot['id']: rates.get(shot['id'], benchmark_rate) * (shot['end'] - shot['start'] + 1) for shot in shots}
+    cost = shot_costs(shots, report)
     done, total = 0.0, sum(cost.values())
-    if total > CAP_SECONDS:
-        report['status'] = 'blocked_render_budget'
-        raise RuntimeError(f'Every shot at its own measured speed needs {total:.0f}s, over the 2-hour budget. '
-                           'Ask the user before the full export.')
     start = time.perf_counter()
     complete = copied = 0
     for shot in shots:
@@ -632,7 +659,7 @@ def render_cut(shots, report, output, samples, fps, ledger):
                                          copied_still_frames=copied)
         if projected > CAP_SECONDS:
             report['status'] = 'blocked_render_budget'
-            raise RuntimeError('Actual shot timings put this export over the 2-hour budget. '
+            raise RuntimeError(f'Actual shot timings put this export over the {CAP_SECONDS / 3600:g}-hour budget. '
                                'Completed PNGs are available for review. Ask the user before another render.')
     return folder
 
@@ -713,10 +740,12 @@ def run(plan_path, output, mode, audio, *, camera_trial=None, trial_frame=None):
         report['shared_materials'] = share_materials(  # parsed first, so no name hides behind an escape
             ''.join(str(json.loads(path.read_text(encoding='utf-8'))) for path in (ledger_path, manifest_path) if path))
         if window is not None:
+            # Finished films put their own benchmark() here, with exactly these seven arguments.
             benchmark(window, frame_count, report, output, samples, fps, ledger)
             write_report(destination, report)
-        if mode == 'export':
-            report['shot_rates'] = shot_rates(plan['shots'], output, samples, fps, ledger)
+            report['shot_rates'], report['shot_loads'] = shot_rates(plan['shots'], output, samples, fps, ledger)
+            shot_costs(plan['shots'], report)
+            print(f'Forecast, shot by shot: {report["forecast_seconds"]:.0f}s for {frame_count} frames.', flush=True)
             write_report(destination, report)
         if movie:
             folder = render_cut(plan['shots'], report, output, samples, fps, ledger)

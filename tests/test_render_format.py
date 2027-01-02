@@ -13,13 +13,20 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import render_fast_eevee_shots as shots  # noqa: E402
-from fast_eevee_scene import REFERENCE_TRACING, configure_scene, evaluate_render_graph, visible_triangles  # noqa: E402
+from fast_eevee_scene import (  # noqa: E402
+    REFERENCE_TRACING,
+    configure_scene,
+    evaluate_render_graph,
+    triangles_in_picture,
+    visible_triangles,
+)
 
 
 def state(scene):
@@ -203,6 +210,31 @@ def check_graph_frame():
     assert [layer.use for layer in other.view_layers] == [True, False]
 
 
+def check_picture_count():
+    """Only the triangles the camera can have in its picture count, however few of a mesh's own."""
+    scene = bpy.data.scenes.new("Picture")
+    scene.render.resolution_x, scene.render.resolution_y = 1080, 1920
+    cam = bpy.data.objects.new("Picture Cam", bpy.data.cameras.new("Picture Cam"))  # looks down -z
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    tile = bpy.data.meshes.new("Tile")
+    tile.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
+    row = bpy.data.meshes.new("Row")  # ten tiles from x = -1 to 39, of which one shows
+    row.from_pydata([(x * 4 + dx, dy, 0) for x in range(10) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [],
+                    [tuple(range(x * 4, x * 4 + 4)) for x in range(10)])
+    for name, mesh, at in (("In front", tile, (0, 0, -20)), ("Hidden behind it", tile, (0, 0, -30)),
+                           ("Behind the camera", tile, (0, 0, 20)), ("Beside", tile, (40, 0, -20)),
+                           ("Row", row, (0, 0, -10))):
+        obj = bpy.data.objects.new(name, mesh)
+        obj.location = at
+        scene.collection.objects.link(obj)
+    layer = scene.view_layers[0]
+    assert visible_triangles(scene, layer) == 28
+    assert evaluate_render_graph(scene, layer, triangles_in_picture) == 6
+    cam.rotation_euler.y = 3.14159  # turned round
+    assert evaluate_render_graph(scene, layer, triangles_in_picture) == 2
+
+
 def check_camera_guard(scene, shot, ledger):
     """A marker camera reselected mid-benchmark invalidates its timing and picture."""
     other = bpy.data.objects.new("Wrong Camera", bpy.data.cameras.new("Wrong Camera"))
@@ -251,8 +283,19 @@ def check_stills():
                 cull_collections=[], shadow_key="Key", render_format=dict(resolution=(64, 96)))
     ledger = SimpleNamespace(validate_culling=lambda *args: None)
     check_camera_guard(scene, shot, ledger)
+    cap, shots.CAP_SECONDS = shots.CAP_SECONDS, 0
+    with TemporaryDirectory() as directory:  # one heavy shot says nothing about the others, so it stops no film
+        shots.benchmark((shot, 1, 11), 20, {}, Path(directory), 4, 24, ledger)
+    shots.CAP_SECONDS = cap
+    with TemporaryDirectory() as directory:
+        rates, loads = shots.shot_rates([shot], Path(directory), 4, 24, ledger)
+    assert rates["S01"] > 0 and loads["S01"] >= 0, (rates, loads)
+    for last in (1, 2):  # a flash: both timed places can fall on the first frame
+        with TemporaryDirectory() as directory:
+            rates, _ = shots.shot_rates([{**shot, "end": last}], Path(directory), 4, 24, ledger)
+        assert rates["S01"] > 0, (last, rates)
     inspect, shots.inspect_picture_frame = shots.inspect_picture_frame, lambda scene, layer, *_: evaluate_render_graph(
-        scene, layer, lambda graph: 0)  # a render between frame changes, as the real one is
+        scene, layer, lambda graph: (0, 0))  # a render between frame changes, as the real one is
     drawn = []
     bpy.app.handlers.render_write.append(lambda *_: drawn.append(1))
 
@@ -361,15 +404,93 @@ def check_stock_rig(path):
 
 
 def check_forecast():
-    """Real timings: a slow bedroom opens a film that fits in 2 hours."""
-    slow, rest = 456, 5164 - 456
-    assert shots.project_cut(510, slow, rest) < shots.CAP_SECONDS < 510 / 200 * 4224  # the old forecast stopped it
+    """Real timings, doubled: a slow bedroom opens a film that fits in 4 hours."""
+    slow, rest = 2 * 456, 2 * (5164 - 456)
+    assert shots.project_cut(2 * 510, slow, rest) < shots.CAP_SECONDS < 2 * 510 / 200 * 4224  # the first shot alone would stop it
     assert shots.project_cut(slow * 1.5, slow, rest) > shots.CAP_SECONDS  # everything really slower: still stops
     assert shots.project_cut(300, slow, rest) == 300 + rest  # one quick shot never shortens the forecast
 
 
+def check_shot_forecast():
+    """One Torch: 53 shots, of which the slowest is no measure for the rest. Over 4 hours still stops."""
+    shot = lambda name, first, last: dict(id=name, start=first, end=last)
+    cut = [shot("Heavy", 1, 100), shot("Light", 101, 3500)]
+    report = dict(frame_count=3500, benchmark=dict(projected_seconds=2.8 * 3500),
+                  shot_rates=dict(Heavy=2.8, Light=1.0), shot_loads=dict(Heavy=20.0, Light=5.0))
+    assert shots.shot_costs(cut, report) == dict(Heavy=300.0, Light=3405.0)
+    # Part 3 of the Minecraft family series first added up to 8,829 s. Two hours stopped it, four let it pass (user, 2027-01-01).
+    report = dict(frame_count=3500, benchmark=dict(projected_seconds=1), shot_rates=dict(Heavy=2.8, Light=2.5),
+                  shot_loads=dict(Heavy=0.0, Light=49.0))
+    assert sum(shots.shot_costs(cut, report).values()) == 8829
+    report = dict(frame_count=3500, benchmark=dict(projected_seconds=1), shot_rates=dict(Heavy=1.0, Light=4.0),
+                  shot_loads=dict(Heavy=0.0, Light=800.0))
+    with TestCase().assertRaisesRegex(RuntimeError, "14500s"):  # only the loading puts it over
+        shots.shot_costs(cut, report)
+    assert report["status"] == "blocked_render_budget"
+    # One long take: its heavy part takes 4 s a frame and lies between the frames that shot_rates timed.
+    take = [shot("Take", 1, 4320)]
+    report = dict(frame_count=4320, benchmark=dict(shot="Take", projected_seconds=4.0 * 4320), shot_rates=dict(Take=1.0),
+                  shot_loads=dict(Take=0.0))
+    with TestCase().assertRaisesRegex(RuntimeError, "17280s.* Take counts at its benchmark speed, 4.00s a frame"):
+        shots.shot_costs(take, report)
+    # Another shot takes the time: the message does not send anybody to the benchmark shot.
+    report = dict(frame_count=3500, benchmark=dict(shot="Heavy", projected_seconds=2.8 * 3500),
+                  shot_rates=dict(Heavy=2.7, Light=4.5), shot_loads=dict(Heavy=0.0, Light=0.0))
+    with TestCase().assertRaisesRegex(RuntimeError, r"15580s, over the 4-hour budget\. Ask the user"):
+        shots.shot_costs(cut, report)
+    # In a cut of many shots it speaks for its own shot alone, and a slower timing of that shot stays.
+    for timed, wanted in ((1.0, 280.0), (3.0, 300.0)):
+        report = dict(frame_count=3500, benchmark=dict(shot="Heavy", projected_seconds=2.8 * 3500),
+                      shot_rates=dict(Heavy=timed, Light=1.0), shot_loads=dict(Heavy=0.0, Light=0.0))
+        assert shots.shot_costs(cut, report) == dict(Heavy=wanted, Light=3400.0)
+
+
+def check_slow_shots_stop():
+    """A film that fits by its forecast stops at the end of a shot that took twice as long as measured."""
+    cut = [dict(id="S01", start=1, end=100), dict(id="S02", start=101, end=3500)]
+    report = dict(frame_count=3500, benchmark=dict(projected_seconds=1), shot_rates=dict(S01=2.0, S02=2.5),
+                  shot_loads=dict(S01=0.0, S02=0.0))
+    clock = iter((0, 400))
+    with TemporaryDirectory() as directory, patch.multiple(
+            shots, render_span=lambda *_, **__: 0, time=SimpleNamespace(perf_counter=lambda: next(clock))):
+        with TestCase().assertRaisesRegex(RuntimeError, r"Actual shot timings .* over the 4-hour budget\."):
+            shots.render_cut(cut, report, Path(directory), 8, 24, None)
+    progress = report["export_progress"]
+    assert (progress["completed_frames"], progress["updated_projection_seconds"]) == (100, 400 + 2 * 8500), progress
+
+
+def check_only_the_sum_stops():
+    """In older and new videos alike the heavy shot's own forecast, here 5 hours, stops nothing. The sum of all shots
+    does. Finished films put their own function of exactly these seven arguments in place of benchmark()."""
+    def time_views(window, frame_count, report, output, samples, fps, ledger):
+        report["benchmark"] = dict(projected_seconds=18000)
+
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "plan.json"
+        path.write_text("{}", encoding="utf-8")
+        plan = dict(source={}, shots=[dict(id="S01", start=1, end=4)], range_start=1, range_end=4)
+        for new, speed in ((False, 1.0), (False, 4000.0), (True, 1.0), (True, 4000.0)):
+            output = Path(directory) / f"{new}-{speed}"
+            with patch.multiple(
+                    shots, is_new=lambda _: new, load_plan=lambda _: (plan, path, 24, 8), source_path=lambda *_: path,
+                    load_world_state=lambda *_: None, verify_audit_routes=lambda *_: (path, None, path),
+                    verify_approval=lambda *_: None, inspect_geometry=lambda *_: [], share_materials=lambda _: [],
+                    benchmark_window=lambda _: (None, 1, 4), benchmark=time_views,
+                    shot_rates=lambda *_: (dict(S01=speed), dict(S01=5.0))):
+                try:
+                    shots.run(path, output, "benchmark", None)
+                except RuntimeError as error:
+                    assert speed > 1 and "needs 16005s" in str(error), error
+            report = json.loads((output / "fast_eevee_report.json").read_text())
+            assert (report["status"], report["forecast_seconds"]) == (
+                ("complete", 9) if speed == 1 else ("blocked_render_budget", 16005)), (new, report)
+
+
 def main():
     check_forecast()
+    check_shot_forecast()
+    check_slow_shots_stop()
+    check_only_the_sum_stops()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     light = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "SUN"))
@@ -379,6 +500,7 @@ def main():
     check_plan_threading(scene, light.name)
     check_encode()
     check_graph_frame()
+    check_picture_count()
     check_stills()
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--rig" in args:

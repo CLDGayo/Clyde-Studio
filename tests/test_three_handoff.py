@@ -1,5 +1,6 @@
 """Blender background tests. Supply a captured 8-frame, two-shot take and its reference."""
 import json
+import math
 from pathlib import Path
 from shutil import copytree
 import sys
@@ -7,10 +8,29 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import bpy
+from mathutils import Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_world_state import fixture, write_json
-from three_handoff import assemble_review, compare, key_focus, stage_motion
+from three_handoff import AXES, BACK, assemble_review, compare, key_focus, stage_motion
+
+
+def check_axes():
+    """A slight nonuniform squash can put the quaternion at a branch boundary."""
+    # Measured source and independently evaluated glTF import, omitting translation.
+    source = Matrix(((-3.14186543e-8, .89117384, .219918802),
+                     (0, .219328821, -.888783097),
+                     (-.917908013, -3.05035819e-8, -7.52749951e-9))).to_4x4()
+    imported = Matrix(((-3.14186543e-8, -.219918758, .89117384),
+                       (.917907953, -7.5275004e-9, 3.05035854e-8),
+                       (0, .888783157, .219328806))).to_4x4()
+    a = (AXES @ source @ BACK).to_quaternion()
+    b = imported.to_quaternion()
+    chord = min(math.dist(a, b), math.dist(a, -b))
+    test = TestCase()
+    test.assertLessEqual(math.degrees(4 * math.asin(chord / 2)), .01)
+    test.assertEqual(list(map(tuple, AXES @ BACK)), list(map(tuple, Matrix.Identity(4))))
+    test.assertEqual(tuple((AXES @ Matrix.Translation((2, 3, 4))).translation), (2, -4, 3))
 
 
 def check_focus():
@@ -30,6 +50,7 @@ def check_focus():
 
 
 def run(folder):
+    check_axes()
     check_focus()
     test = TestCase()
     take = folder / "take.json"

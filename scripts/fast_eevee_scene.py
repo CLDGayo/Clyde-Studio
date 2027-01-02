@@ -3,12 +3,14 @@
 from contextlib import contextmanager
 
 import bpy
+import numpy as np
 
 
-TRIANGLE_BUDGET = 1_500_000
+TRIANGLE_BUDGET = 4_500_000
 TEXTURE_LIMIT = 1024
 LOOKS = ("fast", "reference", "photoreal")
 SAMPLES = (4, 6, 8, 16)
+MINECRAFT_PROFILES = {"kreelux-minecraft-hrr3-x64-v2", "kreelux-minecraft-hrr3-sp2-x64-v3"}
 # Pinned so the traced tiers trace the same way in every blend (Blender 5.2 factory values).
 REFERENCE_TRACING = dict(resolution_scale="2", trace_max_roughness=0.5, screen_trace_quality=0.25,
                          screen_trace_thickness=0.1, use_denoise=True)
@@ -76,6 +78,9 @@ def apply_location_culling(scene, view_layer, names):
 
 def _disable_volumes():
     for owner in (*bpy.data.worlds, *bpy.data.materials):
+        # Only the bounded scatter meshes from finish_fx survive a shot reset.
+        if isinstance(owner, bpy.types.Material) and owner.get("kreelux_local_volume"):
+            continue
         tree = owner.node_tree
         if tree is None:
             continue
@@ -141,6 +146,20 @@ def check_format(*, resolution=(1080, 1920), look="photoreal"):
         raise ValueError(f"Look must be one of {LOOKS}, not {look!r}")
 
 
+def _practicals(scene):
+    """Allow only explicitly staged Minecraft practicals alongside the shadow key."""
+    if scene.get("kreelux_minecraft_look") not in MINECRAFT_PROFILES:
+        return set()
+    names = set(scene.get("kreelux_practicals", ()))
+    if len(names) > 3:
+        raise ValueError("At most three Minecraft practical lights can cast shadows")
+    for name in names:
+        obj = scene.objects.get(name)
+        if obj is None or obj.type != "LIGHT" or obj.data.type not in {"POINT", "SPOT"}:
+            raise ValueError(f"Missing or invalid Minecraft practical light: {name}")
+    return names
+
+
 def configure_scene(scene, *, samples=8, shadow_key, fps=24, resolution=(1080, 1920), look="photoreal",
                     motion_blur=True):
     """Apply the proved preset to the in-memory scene after entering its culling context.
@@ -161,13 +180,14 @@ def configure_scene(scene, *, samples=8, shadow_key, fps=24, resolution=(1080, 1
     key = scene.objects.get(shadow_key)
     if key is None or key.type != "LIGHT" or key not in visible or key.hide_render:
         raise ValueError(f"{scene.name}: shadow key {shadow_key!r} must be a renderable light")
+    practicals = _practicals(scene) - {shadow_key}
 
     photoreal, full = look == "photoreal", look != "fast"
     wet = {obj: [bool(slot.material and slot.material.get("kreelux_water")) for slot in obj.material_slots]  # build_world.WATER_TAG
            for obj in visible if not obj.hide_render}
     for obj, slots in wet.items():
-        if slots and all(slots):
-            obj.visible_shadow = False  # EEVEE draws the shadow of clear water solid
+        if (slots and all(slots)) or (obj.type == "MESH" and obj.get("kreeluxParticle")):
+            obj.visible_shadow = False  # Water looks solid and tiny particles stain faces.
     traced = full or any(map(any, wet.values()))
     render = scene.render
     render.engine = "BLENDER_EEVEE"
@@ -203,22 +223,31 @@ def configure_scene(scene, *, samples=8, shadow_key, fps=24, resolution=(1080, 1
     eevee.shadow_ray_count, eevee.shadow_step_count = (2, 8) if photoreal else (1, 2)
     if photoreal:
         eevee.use_fast_gi = True
+        if scene.get("kreelux_minecraft_look") in MINECRAFT_PROFILES:
+            eevee.fast_gi_method = "GLOBAL_ILLUMINATION"
         eevee.shadow_pool_size = "1024"  # 512 overflowed on a large set: missing shadows
     eevee.use_shadow_jitter_viewport = False
-    eevee.use_volumetric_shadows = False
+    eevee.use_volumetric_shadows = photoreal and any(
+        slot.material and slot.material.get("kreelux_local_volume")
+        for obj in wet for slot in obj.material_slots)
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
-    if key.data.users - int(key.data.use_fake_user) > 1:
-        key.data = key.data.copy()
+    shadow_data = set()
+    for name in practicals | {shadow_key}:
+        obj = scene.objects[name]
+        if obj.data.users - int(obj.data.use_fake_user) > 1:
+            obj.data = obj.data.copy()
+        shadow_data.add(obj.data)
     # Lights from instanced collections may not occur in scene.objects.
     for light in bpy.data.lights:
         _mute_curves(light, {"use_shadow", "use_shadow_jitter"})
-        casts_shadow = light == key.data
+        casts_shadow = light in shadow_data
         if light.use_shadow != casts_shadow:
             light.use_shadow = casts_shadow
-        if light.use_shadow_jitter:
-            light.use_shadow_jitter = False
+        jitter = bool(photoreal and light == key.data and key.get("kreelux_soft_key"))
+        if light.use_shadow_jitter != jitter:
+            light.use_shadow_jitter = jitter
     # Subdivision level 0 alone leaves the stock Roblox rigs' custom normals, which shade their blocks lumpy.
     # Their own "Subdivs. Render" at 0 renders the same blocks with weighted normals, smooth at no extra cost.
     for rig in bpy.data.objects:
@@ -323,17 +352,55 @@ def triangles_in_graph(graph, *, shadow_key=None):
     counts = {}
     triangles = 0
     shadow_lights = []
+    practicals = _practicals(graph.scene) - {shadow_key} if shadow_key is not None else set()
     for item in graph.object_instances:
         if not item.show_self:
             continue
         obj = item.object
         triangles += _mesh_triangles(obj, counts)
         if shadow_key is not None and obj.type == "LIGHT" and obj.data.use_shadow:
+            if obj.original.name in practicals:
+                practicals.remove(obj.original.name)  # Reject a second instance.
+                continue
             shadow_lights.append(obj.original.name)
     if shadow_key is not None and shadow_lights != [shadow_key]:
         raise ValueError(f"{graph.scene.name} f{graph.scene.frame_current}: expected one {shadow_key!r} shadow key, "
                          f"found {shadow_lights!r}")
     return triangles
+
+
+def triangles_in_picture(graph: bpy.types.Depsgraph) -> int:
+    """Count those of triangles_in_graph that reach into the camera's picture, also behind something else."""
+    render, camera = graph.scene.render, graph.scene.camera.evaluated_get(graph)
+    view = np.array(camera.calc_matrix_camera(graph, x=render.resolution_x, y=render.resolution_y)
+                    @ camera.matrix_world.normalized().inverted())
+
+    def beyond(matrix: np.ndarray, points: np.ndarray) -> np.ndarray:
+        """For each point, which of the six sides of the picture it lies beyond."""
+        x, y, z, w = (points @ matrix[:, :3].T + matrix[:, 3]).T
+        return np.stack((x > w, x < -w, y > w, y < -w, z > w, z < -w), 1)
+
+    counts, corners, inside = {}, {}, 0
+    for item in graph.object_instances:
+        obj = item.object
+        if not item.show_self or not (triangles := _mesh_triangles(obj, counts)):
+            continue
+        matrix = view @ np.array(item.matrix_world)
+        box = beyond(matrix, np.array(obj.bound_box))
+        if box.all(0).any():
+            continue
+        if box.any() and obj.type == "MESH":  # ponytail: text and curves count whole once any of them shows
+            mesh = obj.data
+            if (key := mesh.as_pointer()) not in corners:
+                points = np.empty(len(mesh.vertices) * 3, np.float32)
+                mesh.vertices.foreach_get("co", points)
+                index = np.empty(triangles * 3, np.int32)
+                mesh.loop_triangles.foreach_get("vertices", index)
+                corners[key] = points.reshape(-1, 3), index.reshape(-1, 3)
+            points, index = corners[key]
+            triangles -= int(beyond(matrix, points)[index].all(1).any(1).sum())
+        inside += triangles
+    return inside
 
 
 def visible_triangles(scene, view_layer, *, shadow_key=None):

@@ -1,5 +1,6 @@
 """Cuts must stay on their words when the voice changes, and approved plans must stay untouched."""
 import json
+import shutil
 import subprocess
 import sys
 import wave
@@ -15,7 +16,8 @@ TABLES = {
     4: "| Scene Block | Frames | Cast IDs | Prop IDs |\n| --- | --- | --- | --- |\n| YARD | 1-72 | CLYDE | TREE |\n",
     5: "| Scene Block | Character ID |\n| --- | --- |\n| YARD | CLYDE |\n",
     6: "| Scene Block | Prop ID |\n| --- | --- |\n| YARD | TREE |\n",
-    7: "| Shot | Frames | Scene Block | Cue IDs |\n| --- | --- | --- | --- |\n| S01 | 1-24 | YARD | C1 |\n| S02 | 25-48 | YARD | C2 |\n| S03 | 49-72 | YARD | C3 |\n",
+    7: "| Shot | Frames | Scene Block | Cue IDs |\n| --- | --- | --- | --- |\n| S01 | 1-24 | YARD | C1 |\n| S02 | 25-48 | YARD | C2 |\n| S03 | 49-72 | YARD | C3 |\n"
+       "\n| Light | Starts |\n| --- | --- |\n| 1 | C2+1.5 |\n| 2 | 2.5 |\n",
     8: "| Shot | Frames | Scene Block | Cue IDs | Cast IDs | Prop IDs | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n"
        "| S01 | 1-24 | YARD | C1 | CLYDE | TREE | lands on S01+9 |\n| S02 | 25-48 | YARD | C2 | CLYDE | TREE | lands at 30 |\n| S03 | 49-72 | YARD | C3 | CLYDE | TREE | - |\n",
 }
@@ -50,6 +52,22 @@ with TemporaryDirectory() as root:
     assert report.returncode == 0, report.stderr
     assert {p.name: p.read_bytes() for p in plans.iterdir()} == before, "a report must change nothing"
     assert "08_animation_continuity_plan.md, lines 10" in report.stdout and "S02" in report.stdout, report.stdout
+    assert "07_lighting_camera_fx_plan.md, lines 16\n" in report.stdout, report.stdout   # a light that starts at 2.5 s
+    story = root / "01_formula/beat-table.md"
+    story.parent.mkdir()
+    story.write_text("Rules: old\n")   # an older video has no such table, and its list stays as it was
+    older = run("retime_plans.py", root, *args).stdout
+    assert "08_animation_continuity_plan.md, lines 10" in older and "07_lighting" not in older, older
+    for name in ("plans", "03_plans"):   # a copy of the plans, while the voice still lies in the episode
+        with TemporaryDirectory() as copy:
+            shutil.copytree(plans, Path(copy) / name)
+            assert run("retime_plans.py", Path(copy), "--plans-dir", Path(copy) / name, *args).stdout == older, name
+    with TemporaryDirectory() as film:   # a new video that starts from the voice of this older one
+        shutil.copytree(plans, Path(film) / "plans")
+        (Path(film) / "01_formula").mkdir()
+        (Path(film) / "01_formula/beat-table.md").write_text("Rules: new\n")
+        assert run("retime_plans.py", Path(film), *args).stdout == report.stdout
+    story.unlink(), story.parent.rmdir()
 
     slow = run("retime_plans.py", root, *args, "--fps", 60, "--write")
     assert slow.returncode == 1 and "FPS" in slow.stderr, "a wrong frame rate must be refused"

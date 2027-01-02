@@ -2,16 +2,20 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy"]
 # ///
-"""Check a music plan's reasons, measure songs, and build the music for master_audio.py --music.
+"""Check a music plan's reasons, measure songs, and build the sound for master_audio.py --music and --room.
 
     uv run scene_music.py 03_audio/music.json 03_audio/take-words.json   # before the plan is approved
     uv run scene_music.py SONG [SONG ...]                                # after the download
 
 The check proves the thinking was written down. It cannot tell whether a song is right.
 Measurement places a song that the story already chose (references/scene-music.md).
+
+The room plan holds one recorded sound for each place, from the first frame to the last. It may repeat, a song never:
+[{"start": 0, "place": "beach", "file": "room/waves.ogg"}, {"start": 41.2, "place": "cave", "file": "room/cave.ogg"}]
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -20,8 +24,15 @@ from pathlib import Path
 import numpy as np
 
 from master_audio import SR, db, load, speech_mask
+from targets import episode, is_long, is_new, judge, reasons
 
-UNDER = 16.0  # LU the music sits under the voice, cue by cue
+UNDER, UNDER_OLD = 12.0, 16.0  # LU the music sits under the voice, cue by cue; older videos keep theirs
+ROOM_UNDER = 24.0  # LU for a room sound: heard when the music stops, out of its way while it plays
+CROSS = 0.5  # s in which the sound of one place turns into the next
+EMPTY = 35.0  # dB under the voice where a phone plays next to nothing
+HOLE = 1.5  # s
+DEEP = "highpass=f=40:r=f32,highpass=f=40:r=f32"  # rumble nobody hears, but the limiter does
+SWELL = 1.5  # s from the biggest moment in which the music may come closer to the words than FLOOR
 FLOOR = 8.0  # dB RMS: never closer to the words than this
 LICENCES = ("YouTube Audio Library License - Attribution not required", "Supplied by the user")
 BASIS = ("heard by the user", "published", "measured", "guess")
@@ -71,6 +82,17 @@ def check(plan, words):
 
     said(plan, "point_of_view", "Music plan")
     said(plan, "least_sure", "Music plan")
+    hole, swell = plan.get("hole"), plan.get("swell")
+    if hole and not (isinstance(hole, list) and len(hole) == 2 and all(isinstance(t, (int, float)) for t in hole)
+                     and 0 <= hole[0] < hole[1] <= min(end, hole[0] + HOLE + 1e-9)):
+        bad.append(f"hole: the one planned moment without music or room is [start, end], at most {HOLE} s.")
+    if swell and not (isinstance(swell, dict) and isinstance(swell.get("at"), (int, float))
+                      and end * 2 / 3 <= swell["at"] < end):
+        bad.append('swell: write {"at": 134.6}, the second in which the biggest thing first shows, in the last third.')
+    try:
+        float(plan.get("under", UNDER))
+    except (TypeError, ValueError):
+        bad.append(f"under: how far the music sits under the voice is a number, such as {UNDER:g}. Or leave it out.")
     starts = [c.get("start") for c in cues] + [end]
     if len(starts) < 2 or starts[0] != 0 or not all(isinstance(a, (int, float)) and a < z
                                                     for a, z in zip(starts, starts[1:])):
@@ -144,6 +166,94 @@ def measure(x):
             "changes": sorted(changes)}
 
 
+def level(x: np.ndarray) -> np.ndarray:
+    """dB of the average power in the second round every 10 ms."""
+    total = np.r_[0, np.cumsum(np.mean(np.square(x), 1))]
+    at = np.arange(0, len(x), SR // 100)
+    a, z = np.maximum(at - SR // 2, 0), np.minimum(at + SR // 2, len(x))
+    return 10 * np.log10(np.maximum(total[z] - total[a], 0) / (z - a) + 1e-20)
+
+
+def empty(curve: np.ndarray, voice_db: float, hole: list[float] | None = None) -> list[list[float]]:
+    """Each [start, end] of 0.3 s or more, outside the planned hole, with nothing to hear under the voice."""
+    low = curve <= voice_db - EMPTY
+    at = np.arange(len(low)) / 100
+    if hole:
+        low &= (at < hole[0]) | (at > hole[1])
+    edges = np.flatnonzero(np.diff(np.r_[False, low, False].astype(int))).reshape(-1, 2)
+    return [[float(a), float(z)] for a, z in edges / 100 if z - a >= 0.3]
+
+
+def rise(curve: np.ndarray, at: float) -> float:
+    """dB the first second of the moment stands above the usual level and above two to four seconds before it.
+    The music may build up to the moment. What is over before it does not count, nor what was loud all along."""
+    i = round(at * 100)
+    before = curve[max(0, i - 400):i - 200]
+    return round(float(curve[min(i + 50, len(curve) - 1)] - max(np.median(curve), np.median(before))), 1)
+
+
+def judged(path: Path, seconds: float, found: dict[str, float | None]) -> list[dict]:
+    """The numbers of a new video's sound against references/targets.md."""
+    folder = episode(path)
+    let = reasons(folder) if folder else {}
+    return [judge(check, value, let, is_long(path, seconds)) for check, value in found.items()]
+
+
+def lasting(x: np.ndarray, n: int) -> np.ndarray:
+    """n samples of a recording. It repeats with its end melting into its start, so nobody hears the seam."""
+    if len(x) >= n:
+        return x[:n]
+    k = min(SR, len(x) // 4)
+    up = np.sin(np.linspace(0, np.pi / 2, k))[:, None]
+    turn = x[:len(x) - k].copy()
+    turn[:k] = turn[:k] * up + x[len(x) - k:] * up[::-1]
+    return np.tile(turn, (-(-n // len(turn)), 1))[:n]
+
+
+def room_sound(plan_file: Path, voice: np.ndarray, words: list[dict] | None, n: int,
+               songs: set[Path]) -> tuple[np.ndarray, list[dict]]:
+    """The sound of every place at mix level, from the first to the last of n samples, and one report row per place."""
+    places = json.loads(Path(plan_file).read_text())
+    need(isinstance(places, list) and places and all(isinstance(p, dict) for p in places),
+         "The room plan is a list of places, each with start, place and file.")
+    starts = [p.get("start") for p in places] + [n / SR]
+    need(all(isinstance(a, (int, float)) for a in starts) and starts[0] == 0
+         and all(a < z for a, z in zip(starts, starts[1:])),
+         f"Room sounds must begin at 0 and rise, all before the film's end, here {n / SR:.2f} s.")
+    mask = speech_mask(voice, words)
+    heard = mask & speech_mask(voice)   # word times often begin a moment before the voice
+    whole, air, rows = lufs(voice[mask]), np.zeros((n, 2)), []
+    for p, a, z in zip(places, starts, starts[1:]):
+        name = f"{p.get('place') or 'room'} at {a:g}-{z:g} s"
+        path = Path(plan_file).parent / str(p.get("file") or "")
+        need(path.is_file(), f"{name}: missing file {p.get('file')!r}.")
+        folders = os.path.relpath(path.resolve(), Path(plan_file).resolve().parent).lower().split(os.sep)[:-1]
+        need(path.resolve() not in songs and "music" not in folders,
+             f"{name}: {path.name} is a song or lies in a folder named music, and music never repeats. "
+             "Use a recording of the place, from another folder.")
+        x = load(path, DEEP)
+        x /= np.abs(x).max() + 1e-9  # many room recordings are too quiet for the loudness gate
+        loud = lufs(x)
+        need(loud > -70, f"{name}: {path.name} is silent or under 0.4 s.")
+        under = p.get("under", ROOM_UNDER)
+        need(isinstance(under, (int, float)) and under >= FLOOR,
+             f"{name}: 'under' is a number, how far it sits below the voice, {FLOOR:g} or more, such as {ROOM_UNDER:g}. "
+             "Or leave it out.")
+        i, j = round(a * SR), min(round((z + CROSS) * SR), n)
+        t = np.arange(j - i) / SR
+        ramp = [np.sin(np.pi / 2 * np.clip(edge / fade, 0, 1))
+                for edge, fade in ((t, CROSS if i else 0.01), (t[-1] - t, CROSS if z < n / SR else 0.01))]
+        part = lasting(x, j - i) * (10 ** ((whole - under - loud) / 20) * ramp[0] * ramp[1])[:, None]
+        spoken = np.flatnonzero(heard[i:round(z * SR)])   # judged by every 2 s of words, so a quiet scene counts for itself
+        gap = round(min(float(db(voice[i:j][at]) - db(part[at])) for at in
+                        np.array_split(spoken, -(-len(spoken) // (2 * SR)))), 1) if len(spoken) > SR // 4 else None
+        need(gap is None or gap >= FLOOR, f"{name} is only {gap} dB under the words there. Raise its 'under'.")
+        air[i:j] += part
+        rows.append({"place": p.get("place"), "story": [a, round(z, 2)], "under_voice_lu": under, "under_voice_db": gap,
+                     "times_played": round((j - i) / len(x), 1)})
+    return air, rows
+
+
 def build(plan_file, voice, words, n):
     """The finished music at mix level (at least n samples, to the film's end) and one report row per cue."""
     plan_file = Path(plan_file)
@@ -155,6 +265,7 @@ def build(plan_file, voice, words, n):
     mask = speech_mask(voice, words)
     whole = lufs(voice[mask])
     word_at = lambda t: next((w["word"] for w in words if w["end"] >= t), None)  # noqa: E731
+    swell = plan.get("swell") or {}
     pcm, facts, bed, rows, last = {}, {}, np.zeros((n, 2)), [], None
     for a, z, cue in cues:
         key = cue.get("song")
@@ -192,11 +303,13 @@ def build(plan_file, voice, words, n):
         spoken = mask[i:j]
         scene = lufs(voice[i:j][spoken]) if spoken.sum() > SR else whole
         # Follow the voice down in a quiet scene, never up in a shouted one.
-        gain = min(whole, scene) - float(plan.get("under", UNDER)) - loud
+        gain = min(whole, scene) - float(plan.get("under", UNDER if is_new(plan_file) else UNDER_OLD)) - loud
         shape = np.array(sorted(cue.get("shape") or [[a, 0]]), float)
         fade_in, fade_out = (max(f, 0.005) for f in cue.get("fade") or (0.03, 0.5))
         ramp = np.clip(np.minimum((t - a) / fade_in, (z - t) / fade_out), 0, 1)
         part = x * (10 ** ((gain + np.interp(t, shape[:, 0], shape[:, 1])) / 20) * ramp)[:, None]
+        if swell:
+            spoken = spoken & ((t < swell["at"]) | (t > swell["at"] + SWELL))
         gap = round(float(db(voice[i:j][spoken]) - db(part[spoken])), 1) if spoken.any() else None
         need(gap is None or gap >= FLOOR, f"{name} is only {gap} dB under the words. Lower its shape.")
         bed[i:j] = part
@@ -204,6 +317,21 @@ def build(plan_file, voice, words, n):
                    song_stops=[[round(s, 2), round(e, 2), word_at(s)] for s, e in stops],
                    song_changes=[[round(s - move, 2), d, word_at(s - move)] for s, d in facts[key]["changes"]
                                  if a < s - move < z])
+    if swell.get("file"):
+        path = plan_file.parent / str(swell["file"])
+        need(path.is_file(), f"swell: missing file {swell['file']!r}.")
+        need(path.resolve() not in {(plan_file.parent / str(s.get("file") or "")).resolve() for s in songs.values()},
+             f"swell: {path.name} is a song of this plan, and music never repeats. Use one recorded low hit.")
+        x = np.pad(load(path), ((0, SR), (0, 0)))
+        size = np.abs(x).max(1)
+        x = x[max(0, int(np.argmax(size > size.max() / 10)) - SR // 200):]  # its sound meets the frame, not its lead-in
+        i = round(swell["at"] * SR)
+        x = x[:n - i] * 10 ** ((db(voice[mask]) - db(x[:SR])) / 20)
+        free = round(SWELL * SR)
+        if (later := np.flatnonzero(mask[i + free:i + len(x)])).size:  # it is gone when somebody speaks again
+            x = x[:free + later[0]]
+            x *= np.clip(np.arange(len(x), 0, -1) / (SR / 2), 0, 1)[:, None]
+        bed[i:i + len(x)] += x
     return bed, rows
 
 
@@ -216,6 +344,10 @@ def main(args):
             rows = check(plan, words)
         except ValueError as exc:
             sys.exit(str(exc))
+        if (is_new(args[0]) and not plan.get("swell")
+                and not judged(args[0], plan["end"], {"swell": None})[0]["reason"]):
+            print("Note: the music plan names no 'swell': the first frame of the biggest thing in the last third, "
+                  "where music and deep bass rise. Add it, or write a reason.")
         for a, z, cue in rows:
             song = plan["songs"][cue["song"]]["title"] if cue.get("song") else f"no music, only {cue['hear']}"
             print(f"{a:6.1f}-{z:6.1f}  {song}: {cue['music_says']}")

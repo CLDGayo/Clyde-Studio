@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 from retention_score import pace, score
+from targets import judge
 
 SCRIPT = {
     "hook": 10,
@@ -91,6 +92,40 @@ class RetentionScore(unittest.TestCase):
         result = json.loads(run.stdout)
         self.assertEqual(result, score("cut", "demo", rows))
         self.assertEqual((result["stage"], result["revision"], result["ratings"]), ("cut", "demo", rows))
+
+    def test_counted_rows(self):
+        def grade(stage, rows, *more):
+            return subprocess.run(
+                [sys.executable, "-B", str(SCRIPTS / "retention_score.py"), stage, "--revision", "demo", *more],
+                text=True,
+                input=json.dumps(rows),
+                capture_output=True,
+                check=False,
+            )
+
+        with TemporaryDirectory() as root:
+            path = Path(root) / "counts.json"
+            for places, verdict in ((8, "pass"), (7, "warning")):
+                values = {"seen": 94, "places": places, "actions": 13.8, "talk": 11, "light-kinds": 3}
+                rows = [judge(check, value) for check, value in values.items()]
+                path.write_text(json.dumps({"tool": "kreelux.plan_counts", "counts": rows}))
+                run = grade("cut", PASS, "--counts", str(path))
+                result = json.loads(run.stdout)
+                self.assertEqual((result["verdict"], result["total"], run.stderr), (verdict, 100, ""))
+                self.assertEqual(result["counted"], rows[:4])
+            failed = grade("cut", dict(PASS, ending="fail"), "--counts", str(path))
+            self.assertEqual(json.loads(failed.stdout)["verdict"], "fail")
+            for wrong in ({"tool": "kreelux.plan_counts", "counts": rows[1:]}, [{"word": "a"}],
+                          {"tool": "kreelux.plan_counts", "counts": [{"what": "places"}]}):
+                path.write_text(json.dumps(wrong))
+                refused = grade("cut", PASS, "--counts", str(path))
+                self.assertEqual(refused.returncode, 2)
+                self.assertIn("doesn't hold the numbers of plan_counts.py", refused.stderr)
+        ratings = {"hook": "pass"}
+        plain = grade("script", ratings)
+        self.assertEqual(json.loads(plain.stdout), score("script", "demo", ratings))
+        self.assertIn("--counts", plain.stderr)
+        self.assertEqual(grade("cut", PASS).stderr, "")
 
     def test_duplicate_rating_is_rejected(self):
         run = subprocess.run(

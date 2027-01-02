@@ -1,10 +1,10 @@
 # Film camera
 
-For [hybrid](hybrid-camera.md) videos, use the framing, lens, movement and focus guidance here for individual inserts. The whole-film timing, still-shot quota, lighting and blur settings below apply only to film-only projects. It copies three film clips the user supplied, measured shot by shot (about 85 shots). For a film-style video this page wins wherever another page disagrees about shots, cuts, lens, focus, blur or light. Story, voice, sound, captions, faces, assets and every check stay as they are.
+For [hybrid](hybrid-camera.md) videos, use the framing, lens, movement and focus guidance here for individual inserts. The whole-film timing, still-shot limit, lighting and blur settings below apply only to film-only projects. It copies three film clips the user supplied, measured shot by shot (about 85 shots). Since the study of *String To The Sea* the picture never stops: [new videos](targets.md#which-videos) follow the numbers here and in [targets](targets.md), and all others keep the [older ones](targets.md#older-videos). For a film-style video this page wins wherever another page disagrees about shots, cuts, lens, focus, blur or light. Story, voice, sound, captions, faces, assets and every check stay as they are.
 
-New videos default to [hybrid](hybrid-camera.md). Continuous, film, fast-cut and ocean remain available by request. An episode already in production keeps the style it was approved with, and a 1:1 recreation keeps its source's own shots, cuts, lenses and light.
+New videos default to [continuous tracking](animation-and-collisions.md#move-the-camera-in-every-shot). Film, [hybrid](hybrid-camera.md), fast-cut and ocean are optional styles. An episode already in production keeps the style it was approved with, and a 1:1 recreation keeps its source's own shots, cuts, lenses and light.
 
-**The idea: aim the camera at one thing and let the acting happen.** The shot ends when that thing is done. The camera stands still unless a move has a job, and it never moves just to look alive.
+**The idea: aim the camera at one thing and let the acting happen.** The shot ends when that thing is done. The camera moves slowly in almost every shot, each move has a job, and before one movement ends the next has begun.
 
 ## Plan every shot
 
@@ -13,8 +13,9 @@ Fill these into the existing shot rows of `07_lighting_camera_fx_plan.md`, then 
 1. **One thing.** The look, action, object or joke this shot is for.
 2. **Size, lens, side and height** from the table below.
 3. **Near, middle, far.** Something soft at one edge close to the lens, the sharp subject, and a readable place behind. Where it fits, let the near thing cross or enter during the shot: a car, a head, a leaf. Write `none: why` when a layer is missing, as in a page or sign that fills the frame.
-4. **Still, or a move with a job:** follow, reveal, press in or arrive.
-5. **How it ends:** a look, a hand action, a finished pose, a hit or a light change.
+4. **A main move and a second one.** The main move follows, reveals, presses in or arrives, or it is what the actor does. In a shot over 2 s something else moves as well and starts before the first ends: another person, an animal, cloth, water or the camera. Write both in plan 08, `Main move` and `Second move`. A still shot gets a row that says why.
+5. **How it ends:** a look, a hand action, a finished pose, a hit, a light change, or in the middle of a move.
+6. **Where we look from, and what crosses the cut.** Fill in `View` and `Over the cut` in plan 07 ([words to use](targets.md#tables-to-fill-in)).
 
 Use a setup again whenever the scene comes back to it, for example after an insert.
 
@@ -24,26 +25,28 @@ Use a setup again whenever the scene comes back to it, for example after an inse
 | `close` | 0.55 | 35–50 | A feeling or a decision |
 | `mediumClose` | 0.42 | 30–50 | Talking |
 | `medium` | 0.32 | 24–35 | Talking with hands |
-| `full` | 0.24 | 18–24 | Body jokes. The bigger the joke, the wider, longer and stiller |
+| `full` | 0.24 | 18–24 | Body jokes. The bigger the joke, the wider and longer, with a calm camera and a busy body |
 | `wide` | 0.12 | 14–24 | Where we are |
 | `veryWide` | 0.05 | 14–18 | How big the world is |
 
 In a small room a `wide` may not fit. Keep the size and add a number between two sizes, such as `size: 'wide', share: .15`.
 
-- **Height.** Eyes to chest of the character, about 1.0–1.4 m, never an adult's eye level. Go low for someone powerful. Go high, or straight down, to show a place, a pattern of people or someone beaten. Change the height often between shots.
+- **Height.** Eyes to chest of the character, about 1.0–1.4 m, never an adult's eye level. Go low for someone powerful. Go high, or straight down, to show a place, a pattern of people or someone beaten. Change the height often between shots. Once in the film look down from 6 m or higher for at least 1.5 s, and show each outdoor place once from above its roofs or trees.
+- **Eight places to look from.** From below, from above, straight down, through something, from far, close, over a shoulder, and riding along. Use at least seven of them. The plain middle view fills at most 40% of the shots.
 - **Level and centred** by default, square to the room for ceremony and jokes. Tilt the horizon only for a threat, for a hero making a stand, or when someone is off balance or up high.
 - **Inserts.** In comedy and how-to scenes about every second or third shot is a hand, a page, a button or a prop, filling the frame with a strip of blurred room. Show the instruction, then cut straight to the deed. A serious talk stays on the people.
 
 ## Still or moving
 
-- **Keep about a third of the shots completely still** (20–60%): more in a room or a joke, fewer on a journey or in a big place. In a still shot the acting must be clear: a quick move into a pose, then a short hold while the face keeps acting.
+- **Never let the picture stop.** The camera moves at least 85% of the time, slowly: 3 to 7% of the picture's height a second. At most one shot in ten stays completely still, and plan 08 says why. In a still shot the acting must be clear: a quick move into a pose, then a short hold while the face keeps acting. Together, a still camera and still people last at most 0.5 s, except in one hold that the plan names.
+- **One thing at a time.** The eye follows the main move, so the second one is smaller. Faces, signs and the thing the voice names stay readable while the camera moves.
 - **Moves run on one straight line at one speed.** A move is either already travelling at both cuts, or it eases for about 2 s to open or close a scene. It stops dead, without bouncing.
 - **Push in** very slowly across a whole shot for a turning point, or crash in within 6–10 frames, land and hold for the line. Use a crash at most twice in a Short, and name it in the plan.
 - **Snap** from one thing to the next on a page, a sign or a reveal: 5–8 frames, stop dead, hold. Name it in the plan too.
 - **Pull back or rise** to show more: a crowd, a place, a surprise.
 - **Follow** a walker or a car from in front at the same speed, so they stay the same size while things pass close to the lens.
 - **Shake** only for a camera fixed to a vehicle, about 0.5% of the width, once or twice a second, or for one short impact.
-- Let actors lean or walk into a still lens to make their own close-up. An empty frame that waits for someone is a strong joke.
+- Let actors lean or walk into the lens to make their own close-up. An empty frame that waits for someone is a strong joke. Let the camera drift or a curtain stir while it waits.
 
 ## Talk
 
@@ -51,8 +54,9 @@ Use a single, the matching single, and one deep two-shot with one person big in 
 
 ## Cut
 
-- About 17 cuts a minute: about 40 shots in 2:20. The middle shot lasts 2–3 s, but lengths must vary. Mix runs of 0.6–2 s with about one shot in six of 5–10 s. In a long one something new enters, passes or changes every 2–3 s. Long form uses its [own pace](long-form.md).
+- 14 to 36 cuts a minute: about 40 shots in 2:20 for talk and quiet, up to about 80 where people run, fall, throw and fight. The middle shot lasts 1.4–3.2 s, but lengths must vary. Mix runs of 0.6–2 s with some shots of 5–10 s. In a long one something new enters, passes or changes every 2–3 s. Long form uses its [own pace](long-form.md).
 - Cut on a look, a hand action, a hit, a light change, the start of a movement or a finished pose. An action line may span several shots. Nothing has to land on the first word of a sentence or on the music's beat.
+- **Cut while something moves.** Start the jump, throw, fall or grab in one shot and finish it in the next, from the same pose and in the same direction on the screen. Aim for a move across at least a quarter of the cuts. Something carries over nearly every cut, the body, the move or a thing, and nothing at all on at most 15%.
 - Change the size by at least a quarter or go 30° round. Jump sizes boldly. The exception is a planned time-skip joke from the same camera, marked `again: true`.
 - Still true: a cut never hides a missing contact, and the hero and the action named in the line stay visible.
 
@@ -89,21 +93,22 @@ const view = move(a, b, {start: 100, frames: 48, ease: 'steady'})      // a stil
 place(camera, view(frame))      // in the export's frame loop: every camera on every frame, one camera per moving shot
 const focus = focusRows(100, 148, view, f => view(f).face, aperture(a, a.face, pointOnTheWall))
 const rows = [{id: 'S07', start: 100, end: 148, place: 'KITCHEN', view: a, to: b, move: 'push: he understands',
-  near: 'box lid, soft', far: 'wall pictures', key: [-.9, -.4, 0], line: [head, dadHead]}]   // key: the way the main light travels
-console.log(checkPlan(rows, {rooms: {KITCHEN: [[-4, .1, -2], [4, 2.6, 3]]}, solids: {KITCHEN: [tableBox, dadBox]}}))
+  near: 'box lid, soft', far: 'wall pictures', key: [-.9, -.4, 0], line: [head, dadHead],   // key: the way the main light travels
+  also: 'steam rises from the pot'}]   // the second move. A still shot has no move and says still: 'why'
+console.log(checkPlan(rows, {rules: 'new', rooms: {KITCHEN: [[-4, .1, -2], [4, 2.6, 3]]}, solids: {KITCHEN: [tableBox, dadBox]}}))
 ```
 
 - **Eases:** `steady` keeps one speed, `settle` slows to a stop, `rest` eases in and out. A move keeps one lens from start to end. `frames` is the length of the move, so a 2 s ease is `frames: 48` and then it holds.
 - `shot` also takes `at` (off centre) and `roll` (degrees of tilt). For a focus pull give `focusRows` the function `pull(from, to, start, frames)`.
 - `shot` cannot look straight down. Give `place` your own view for that: `{on, face, eye, aim, size: 'wide', fov: fov(24), aspect: 9 / 16}`.
 - `rooms` is the box between the walls, one per place, outdoors too. `solids` are the boxes of furniture and people. Without them the plan check cannot see a camera behind a wall, in a table or passing through a head. Give `line` on every shot of a talk, always the same two people in the same order.
-- Read the whole video with `checkPlan`, not one scene: it judges pace and stillness from 8 shots up. Pass `long: true` for long form.
+- Read the whole video with `checkPlan`, not one scene: it judges pace and stillness from 8 shots up. Pass `long: true` for long form. `rules: 'new'` asks for a second move in every moving shot over 2 s, a reason for every still shot, at most one still shot in ten and at most 36 cuts a minute. Leave it out for a video that keeps the [older numbers](targets.md#older-videos).
 - In the take JSON, mark each still shot `"locked": true` and save its rows as `"focus"`. Give every moving shot its own camera. Still shots may share one when the setup is the same. The review refuses a marked camera that moves, and an unmarked one without movement keys.
-- Staging in Step 11 puts the focus on the Blender cameras, so don't call `set_focus` on them. The Three.js movie shows everything sharp. Tell the user that the soft backgrounds appear in Step 11.
+- Without Blender the episode's own player draws the focus, so judge it there. With a planned Blender finish, Step 11 keys focus on the Blender cameras. Do not call `set_focus` again. [Minecraft v3 film previews](minecraft-lighting.md#film-quality-in-threejs) use the same rows for background softness. The plain GLB player stays sharp. Judge the complete lens effect in Blender.
 - Render with `configure_scene(..., motion_blur=False)`. Outside a planned snap or crash-in, if something crosses more than a tenth of the width in a frame, cut or let a near object pass.
 - Pass a crash-in, a snap, or the frame where a steady move stops inside a shot to the motion audit as `--allow-snap START-END`, and a planned empty or frozen frame as `--allow-hold START-END`.
 - Measure with `measure_short.py --profile film`, or `--profile long-film` for long form.
 
-**Cost.** Steps 6–8 take about two to three times the work of a long-take Short, and each shot adds a scene setup to the render. Reuse setups, keep shots of one place together, and work out benchmark seconds per frame × frames + warm-up seconds × shots. It must stay under 7,200 s.
+**Cost.** Steps 6–8 take about two to three times the work of a long-take Short, and each shot adds a scene setup to the render. Reuse setups and keep shots of one place together. The [forecast for all shots](youtube-packaging.md#render-and-encode-the-short), loading included, must stay under 14,400 s.
 
 Left out on purpose: camera sway, overshoot and black bars, which the clips don't use, and stepped animation, which Kreelux's checks refuse.

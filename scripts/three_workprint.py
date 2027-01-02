@@ -53,14 +53,14 @@ def need_triangles(glb):
     need(not empty, f"Meshes with no triangle: {', '.join(empty[:8])}. Leave them out of the Three.js export")
 
 
-def verify_frames(take, frames, hashes):
+def verify_frames(take, frames, hashes, *, scale=4):
     capture_path = frames / "capture.json"
     capture = read_json(capture_path)
     check_binding(capture, hashes)
     names = {f"{i:06d}.png" for i in range(take["start"], take["end"] + 1)}
     need({p.name for p in frames.glob("*.png")} == names == set(capture["frames"]),
          "Incomplete or extra workprint frames")
-    header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", take["width"] // 4, take["height"] // 4)
+    header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", take["width"] // scale, take["height"] // scale)
     for name in names:
         path = frames / name
         need(path.is_file() and not path.is_symlink(), f"Expected a regular frame at {name}")
@@ -114,7 +114,7 @@ def assemble_review(path, manifest_path, frames, output, *, sfx=None, protect=No
     locked = {k: manifest_path.parent / source[k] for k in ("script", "narration", "words")}
     verify_approval(manifest_path.parent / source["blueprint_approval"], **locked, fps=fps, frame_count=count)
     capture_hash = verify_frames(take, frames, hashes)
-    extras = {}
+    extras = dict(words_sha256=file_sha256(locked["words"]))
     boxes = None
     if protect is not None:
         protect = Path(protect)

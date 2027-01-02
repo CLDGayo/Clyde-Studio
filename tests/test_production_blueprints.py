@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 from production_blueprints import PLAN_NAMES, approve_blueprints, inspect_blueprints, verify_approval
+from targets import LIMITS
 
 
 REQUIRED_PLANS = {
@@ -45,6 +46,9 @@ class ProductionBlueprintTests(unittest.TestCase):
         root = Path(directory.name).resolve()
         self.plans = root / "03_plans"
         self.plans.mkdir()
+        self.story = root / "01_formula/beat-table.md"
+        self.story.parent.mkdir()
+        self.story.write_text("Rules: old\n")
         self.receipt = self.plans / "blueprint_approval.json"
         self.script = root / "spoken script.txt"
         self.script.write_text("Élodie’s plan works.\n", encoding="utf-8")
@@ -245,6 +249,28 @@ class ProductionBlueprintTests(unittest.TestCase):
                 finally:
                     path.write_text(original, encoding="utf-8")
         self.assertFalse(self.receipt.exists())
+
+    def test_new_video_is_counted_and_a_miss_blocks_without_a_reason(self):
+        self.write_continuity()
+        old = self.continuity()
+        table = "Rules: new\n\n| Exception | Reason |\n| --- | --- |\n" + "".join(
+            f"| {check} | Three frames of film |\n" for check in LIMITS)
+        self.story.write_text(table)
+        passed = self.continuity()
+        self.assertEqual((passed.returncode, passed.stdout), (0, old.stdout), passed.stderr)
+        self.assertIn("words that are talk", passed.stderr)
+        cues = self.story.parents[1] / "02_script/Cue inventory.md"
+        cues.parent.mkdir(exist_ok=True)
+        cues.write_text("| ID | Words | Seen | Acts |\n| --- | --- | --- | --- |\n| C1 | 0 | 2 | Mia |\n")
+        for hero, did in ((), 0), (("--hero", "Mia"), 1):
+            self.assertIn(f"actions by the hero: {did} ", self.continuity(hero).stderr)
+        cues.unlink()
+        self.story.write_text(table.replace("| places |", "| talk |"))
+        blocked = self.continuity()
+        self.assertEqual((blocked.returncode, blocked.stdout), (1, ""))
+        self.assertIn("Blueprint continuity blocked", blocked.stderr)
+        self.assertIn("[places]", blocked.stderr)
+        self.assertIn("| Place | Starts | Where | Wide and outdoors |", blocked.stderr)
 
     def test_rejects_non_headings_empty_sections_and_duplicates(self):
         plan = self.plans / REQUIRED_PLANS[7]

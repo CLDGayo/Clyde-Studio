@@ -1,8 +1,8 @@
 // Build an offline GLB player. Keep design stills separate from full motion captures.
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {dirname, resolve} from 'node:path';
+import {dirname, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 
@@ -10,15 +10,20 @@ function need(test, message) {
     if (!test) throw Error(message);
 }
 const {positionals, values} = parseArgs({allowPositionals:true,
-    options:{frames:{type:'string'}, reference:{type:'string'}, design:{type:'boolean'}, views:{type:'string'}}});
-need(positionals.length === 2, 'Usage: three_review.mjs TAKE.json REVIEW.html [--design [--views NEW_DIR] | --frames NEW_DIR --reference NEW.ndjson]');
+    options:{frames:{type:'string'}, native:{type:'boolean'}, final:{type:'boolean'}, reference:{type:'string'}, camera:{type:'string'}, only:{type:'string'}, design:{type:'boolean'}, views:{type:'string'}}});
+need(positionals.length === 2, 'Usage: three_review.mjs TAKE.json REVIEW.html [--design [--views NEW_DIR] | [--frames NEW_DIR [--native | --final] [--only F,F]] [--reference NEW.ndjson] [--camera NEW.json]]');
 const design = !!values.design;
-need(!design || !(values.frames || values.reference),'Use --views for design only. Motion capture requires an animated take');
+need(!design || !(values.frames || values.reference || values.camera),'Use --views for design only. Motion capture requires an animated take');
 need(!values.views || design,'--views requires --design');
+need(!values.final || values.frames && !values.native && !design,'--final draws the finished film: give it --frames and no --native');
+values.native ||= values.final;   // the same pictures, drawn on the graphics chip
+need(!values.native || values.frames,'--native requires --frames for a separate full-resolution comparison');
+need(!values.only || values.frames && !design,'--only picks frames of --frames');
 const [takePath, output] = positionals.map(path=>resolve(path));
 const images = (values.frames || values.views) && resolve(values.frames || values.views);
 const reference = values.reference && resolve(values.reference);
-const outputs = [output,images,reference].filter(Boolean);
+const cameraCheck = values.camera && resolve(values.camera);
+const outputs = [output,images,reference,cameraCheck].filter(Boolean);
 need(new Set(outputs).size === outputs.length && outputs.every(path=>!existsSync(path)), 'Choose fresh, distinct destinations');
 const takeBytes = readFileSync(takePath);
 const take = JSON.parse(takeBytes);
@@ -34,7 +39,10 @@ if (Object.hasOwn(take,'delivery')) {
     need(typeof take.delivery==='string' && Array.isArray(raster) &&
         width===raster[0] && height===raster[1] && [24,60].includes(fps), 'Delivery raster or fps mismatch');
 }
-const captureWidth = design ? width : width/4, captureHeight = design ? height : height/4;
+const only = values.only && new Set(values.only.split(',').map(Number));   // stills to look at, never a film
+need(!only || [...only].every(f=>integer(f) && f>=start && f<=end),'--only needs frames of this take, as in 120,1320');
+const divisor = design || values.native ? 1 : 4;
+const captureWidth = width/divisor, captureHeight = height/divisor;
 need(Array.isArray(marks) && marks.every(m=>integer(m.frame) && m.frame>=start && m.frame<=end && word(m.label)), 'Invalid review mark');
 const glbPath = resolve(dirname(takePath),take.glb);
 const glb = readFileSync(glbPath);
@@ -45,6 +53,39 @@ for (const item of [...manifest.buffers || [], ...manifest.images || []])
     need(item.uri == null || item.uri.startsWith('data:'), 'Embed all buffers and textures in the GLB');
 const still = design && !manifest.animations?.length;
 const animated = new Set(), changing = new Set();   // has movement keys; keys that really change
+const continuous = take.profile === 'continuous' || take.profile === 'long';
+const parent = new Map(manifest.nodes.flatMap((n,i)=>(n.children||[]).map(child=>[child,i])));
+const cameraTracks = new Map();
+if (continuous && !design) manifest.nodes.forEach((node,i)=>{
+    if (node.camera == null) return;
+    for (let n=i; n!=null && !cameraTracks.has(n); n=parent.get(n)) cameraTracks.set(n,[]);
+});
+// Check the pose intervals that overlap the shot. The full cut still measures
+// how often the camera moves and whether a move is readable on screen.
+function movesDuring(index, shot) {
+    // Match Float32 GLB key times and the Three.js playback sampler at cuts.
+    const lo=Math.fround((shot.start-start)/fps), hi=Math.fround((shot.end-start)/fps);
+    for (let n=index; n!=null; n=parent.get(n)) {
+        for (const {times,keys,step} of cameraTracks.get(n)) {
+            // Unpacked or cubic tracks are checked by the actual playback review.
+            if (!times || !keys) return true;
+            const {size,data}=keys;
+            for (let i=1; i<times.count; i++) {
+                const t=times.data[i];
+                if (t<=lo+1e-6) continue;
+                if (times.data[i-1]>=hi-1e-6 || (step && t>hi+1e-6)) break;
+                let delta=0, opposite=0;
+                for (let j=i*size; j<(i+1)*size; j++) {
+                    delta=Math.max(delta,Math.abs(data[j]-data[j-size]));
+                    opposite=Math.max(opposite,Math.abs(data[j]+data[j-size]));
+                }
+                // Opposite quaternion signs describe the same rotation.
+                if (delta>1e-5 && (size!==4 || opposite>1e-5)) return true;
+            }
+        }
+    }
+    return false;
+}
 if (!still) {
     need(manifest.animations?.length === 1,'Export one full timeline as a single animation clip');
     const clip = manifest.animations[0];
@@ -79,6 +120,8 @@ function refuseImportFaults(clip) {
     for (const {sampler,target} of clip.channels) {
         const {input,output,interpolation} = clip.samplers[sampler];
         const keys = interpolation!=='CUBICSPLINE' && floats(output), times = keys && floats(input);
+        if (target.path==='translation' || target.path==='rotation')
+            cameraTracks.get(target.node)?.push({times,keys,step:interpolation==='STEP'});
         if (!keys || keys.data.some((v,i)=>Math.abs(v-keys.data[i%keys.size])>1e-5)) changing.add(target.node);
         if (!keys || !times) continue;
         if (target.path==='rotation') for (let i=0;i<keys.data.length;i+=4)
@@ -92,7 +135,6 @@ function refuseImportFaults(clip) {
         }
     }
     need(!turned.length,'Turns that are not unit length on '+listed(turned)+'. Normalize the axis or quaternion');
-    const parent = new Map(nodes.flatMap((n,i)=>(n.children||[]).map(child=>[child,i])));
     const controls = new Set(take.controls || []), unlisted = [];
     for (const [index,off] of hidden) {
         const above = [];
@@ -136,10 +178,15 @@ const routes=shots.map(s=>{
     need(cameras.has(s.camera),'Missing camera for '+s.id);
     need(s.locked===undefined || typeof s.locked==='boolean','locked must be true or false for '+s.id);
     const cam = cameras.get(s.camera);
+    // New plans name their profile. Keep legacy unlabelled takes playable.
+    if (continuous) {
+        need(s.cameraMode !== 'insert' && !s.locked && (design || movesDuring(cam.index,s)),
+            'Keep '+s.id+' on the continuous path. Move into the reaction within the take.');
+    }
     need(design || (s.locked ? !cam.changes : cam.moving || cam.changes),s.locked
         ? 'Moving camera for '+s.id+', which the plan says stands still. Drop locked or hold the camera'
         : 'Unanimated camera for '+s.id+'. Add "locked": true if it should stand still');
-    // Focus rows: [frame, metres to the sharp point, lens opening in metres]. Blender keys them when the take is staged.
+    // Preserve the same focus rows for lighting adapters and the Blender handoff.
     need(s.focus===undefined || Array.isArray(s.focus) && s.focus.length && s.focus.every((r,i)=>
         Array.isArray(r) && r.length===3 && integer(r[0]) && r[0]>=s.start && r[0]<=s.end &&
         (!i || r[0]>s.focus[i-1][0]) && r[1]>0 && r[2]>0 && Number.isFinite(r[1]+r[2])),
@@ -151,7 +198,7 @@ const routes=shots.map(s=>{
         need(Number.isFinite(ratio) && Math.abs(ratio-width/height)<1e-5,
             'Recompose '+s.id+' in Three.js for the selected aspect before exporting the GLB');
     next=s.end+1;
-    return {id:s.id,end:s.end,node:cameras.get(s.camera).index};
+    return {id:s.id,end:s.end,node:cameras.get(s.camera).index,...(s.focus ? {focus:s.focus} : {})};
 });
 need(next===end+1,'Incomplete shot coverage');
 if (['hybrid','long-hybrid'].includes(take.profile)) {
@@ -178,6 +225,28 @@ const imports = {
     orbit: embed(three('examples/jsm/controls/OrbitControls.js')),
     environment: embed(three('examples/jsm/environments/RoomEnvironment.js')),
 };
+// Optional, episode-owned sky. Bind its bytes to the take that is hashed for
+// the workprint. No network loads or file paths from inside the browser.
+const fx=take.visualEffects;
+let skyBytes, skyLoader;
+if (fx !== undefined) {
+    need(fx && typeof fx==='object' && !Array.isArray(fx),'Expected a visualEffects object');
+    imports['preview-fx']=embed(readFileSync(new URL('./preview_fx.mjs',import.meta.url),'utf8'));
+    if (fx.mirror) imports.reflector=embed(three('examples/jsm/objects/Reflector.js'));
+    if (fx.hdri !== undefined) {
+        need(word(fx.hdri) && /\.(hdr|exr)$/i.test(fx.hdri),'Expected a local HDR or EXR sky');
+        const base=realpathSync(dirname(takePath));
+        const file=realpathSync(resolve(base,fx.hdri));
+        need(file.startsWith(base+sep),'Keep the working HDRI beside or below the take');
+        skyBytes=readFileSync(file);
+        need(createHash('sha256').update(skyBytes).digest('hex')===fx.hdriSha256,
+            'Sky changed or hdriSha256 is missing. Match the approved sky to the take');
+        skyLoader=/\.exr$/i.test(fx.hdri)?'EXRLoader':'HDRLoader';
+        if (skyLoader==='EXRLoader') imports.fflate=embed(three('examples/jsm/libs/fflate.module.js'));
+        imports.panorama=embed(three('examples/jsm/loaders/'+skyLoader+'.js')
+            .replace('../libs/fflate.module.js','fflate'));
+    }
+}
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -411,7 +480,7 @@ async function init() {
         if (!node.isMesh) return;
         if (shadowNodes.length && !node.geometry.hasAttribute('normal')) node.geometry.computeVertexNormals();
         const mats = Array.isArray(node.material) ? node.material : [node.material];
-        node.castShadow = !mats.every(m => m.transparent && m.opacity < 0.6);
+        node.castShadow = !node.userData.kreeluxParticle && !mats.every(m => m.transparent && m.opacity < 0.6);
         node.receiveShadow = true;
     });
 
@@ -568,6 +637,19 @@ async function init() {
         if (!obj) throw Error('Missing or ambiguous GLB node '+name);
         return obj;
     }
+    ${fx ? `
+    const {previewFX,skyTexture}=await import('preview-fx');
+    const settings=${JSON.stringify(fx).replaceAll('<','\\u003c')};
+    let sky;
+    ${skyBytes ? `
+    const {${skyLoader}:Loader}=await import('panorama');
+    const buffer=Uint8Array.from(atob('${skyBytes.toString('base64')}'), c=>c.charCodeAt(0)).buffer;
+    const decoded=new Loader().setDataType(T.FloatType).parse(buffer);
+    sky=skyTexture(T,decoded,${skyLoader==='HDRLoader'});
+    ` : ''}
+    previewFX(T,{scene,renderer,resolve,settings,sky,
+        Reflector:settings.mirror ? (await import('reflector')).Reflector : null});
+    ` : ''}
     window.kreeluxReview = {scene:asset.scene,clip,sample,resolve,lit};
     if (capture) window.kreeluxReview.png = index=>{
         renderer.render(scene, sample(index));
@@ -591,10 +673,21 @@ function verifySources() {
     need(sha(readFileSync(takePath))===take_sha256 && sha(readFileSync(glbPath))===glb_sha256,
         'The take or GLB changed during review. Discard the stale output');
 }
+async function checkFinal(page) {
+    const gpu = await page.evaluate(()=>{
+        const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+        return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown';
+    });
+    need(!/swiftshader|software|unknown/i.test(gpu),'The final film needs the graphics chip. The browser offers '+gpu);
+    console.log('Drawing '+captureWidth+' x '+captureHeight+' at '+fps+' fps on '+gpu);
+}
+if (cameraCheck) mkdirSync(dirname(cameraCheck),{recursive:true});
 writeFileSync(output, html, {flag:'wx'});
-if (images || reference) {
+if (images || reference || cameraCheck) {
     const {chromium} = require('playwright');
-    const browser = await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+    const browser = await chromium.launch(values.final ?
+        {args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--js-flags=--max-old-space-size=8192']} :
+        {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     try {
         const page = await browser.newPage({offline:true});
         await page.goto(pathToFileURL(output).href+'#capture');
@@ -602,18 +695,25 @@ if (images || reference) {
                                   null,{timeout:120000});
         const error = await page.locator('#status').textContent();
         if (error) throw Error(error);
+        if (values.final) await checkFinal(page);
         // Motion first: it is quick, and it stops on parts Blender would refuse before the long picture capture.
         if (reference) {
             const {saveReference} = await import('./three_reference.mjs');
             verifySources();
             await saveReference(page,takePath,reference);
         }
+        if (cameraCheck) {
+            const {saveCamera} = await import('./three_camera.mjs');
+            await saveCamera(page,{start,end,shots,hashes:{take_sha256,glb_sha256}},cameraCheck);
+            verifySources();
+        }
         if (images) {
             mkdirSync(images);
             const hashes = {};
+            const begun = Date.now();
             const selected = design ? new Set(beats.map(([frame])=>frame)) : null;
             for(let frame=start;frame<=end;frame++){
-                if (selected && !selected.has(frame)) continue;
+                if (selected && !selected.has(frame) || only && !only.has(frame)) continue;
                 const data = await page.evaluate(f=>window.kreeluxReview.png(f),frame);
                 const bytes = Buffer.from(data,'base64');
                 need(bytes.readUInt32BE(16)===captureWidth && bytes.readUInt32BE(20)===captureHeight,
@@ -621,9 +721,17 @@ if (images || reference) {
                 const name=String(frame).padStart(6,'0')+'.png';
                 hashes[name]=sha(bytes);
                 writeFileSync(resolve(images,name),bytes,{flag:'wx'});
+                const drawn = Object.keys(hashes).length, total = (only || selected)?.size ?? end-start+1;
+                if (values.final && drawn%240===0) {
+                    const whole = (Date.now()-begun)/drawn*total/1000;
+                    console.log(drawn+' of '+total+' pictures, about '+Math.round(whole/60)+' minutes in all');
+                    need(whole<=14400,'This film would take '+(whole/3600).toFixed(1)+' hours. The limit is 4. Lighten it or ask the user');
+                }
             }
             verifySources();
             const record={take_sha256,glb_sha256};
+            if (values.final) record.final=true;
+            if (values.native) record.raster=[captureWidth,captureHeight];
             if (design) {
                 record.authored_lights=await page.evaluate(()=>window.kreeluxReview.lit);
                 record.shadowKeys=shadowKeys;

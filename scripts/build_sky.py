@@ -3,9 +3,11 @@
 Import inside Blender::
 
     from build_sky import sky, distance_haze
-    key = sky(scene, "golden", sun_heading=40)         # day, golden, sunset, night or aurora
+    key = sky(scene, "golden", sun_heading=40)         # or golden, sunset, night, aurora, rain, storm, snow
     configure_scene(scene, shadow_key=key.name, ...)   # the returned sun/moon is the one shadow key
     distance_haze(scene, start=60, end=400, strength=0.8, exempt=["Destination"])
+    key = sky(scene, "day", fill=.4)                   # darker shade: less light from the sky, the same sky behind it
+    rainy, key = look_scene(scene, "rain", sun_heading=40)   # the same place in rain, storm, snow or any other preset
 
 Call sky() after the camera and its clip_end are final (the curtains hang at 0.8 of clip_end around the origin).
 sky() replaces any earlier Kreelux sky (collection "Kreelux Sky", world "Kreelux Sky") and returns the one
@@ -32,6 +34,7 @@ from build_modular_set import mesh_object, sky_world, sun_light  # noqa: E402
 COLLECTION = WORLD = "Kreelux Sky"
 CURTAIN = "Kreelux Aurora Curtain"
 HAZE_NODE = "Kreelux Haze"
+LOOK = "kreelux_look"
 SKY_DEPTH = 1e9  # the Depth pass of the background is 1e10
 # Aurora: 3-4 staggered bands, hue (degrees) bottom/middle/top, ray width as a share of frame height.
 AURORA_BANDS, AURORA_HUES, AURORA_RAY = 3, (163, 183, 210), 0.075
@@ -40,6 +43,7 @@ RAY_NOISE = 0.7  # noise scale of the stripe pattern, calibrated so a lit stripe
 
 # sun: (colour, W/m2, angle deg); sky stops at z = 0, mid_z, 0.9; haze = colour and reach toward the sun;
 # side = brightness multiplier on the sun's side; cloud = (coverage 0..1, lit colour, shade colour).
+# air = start, end and strength of the haze that look_scene adds.
 PRESETS = {
     "day": dict(elev=30, sun=((1, .95, .88), 3.5, 1.5), gain=1.0, horizon=(.78, .85, .95), mid=(.12, .30, .80),
                 zenith=(.05, .18, .65), mid_z=.30, haze=((.85, .92, 1), .8, .6), glow=((2.5, 2.2, 1.8), 150),
@@ -58,6 +62,15 @@ PRESETS = {
     "aurora": dict(elev=40, sun=((.7, .8, 1), .12, .5), gain=.06, horizon=(.03, .05, .08), mid=(.015, .03, .06),
                    zenith=(.01, .02, .05), mid_z=.35, haze=((.4, .5, .8), .0, .5), glow=((.0, .0, .0), 40),
                    side=1.0, cloud=(.0, (.3, .35, .5), (.05, .06, .1)), stars=1.0, aurora=True),
+    "rain": dict(elev=55, sun=((.8, .88, 1), .7, 8), gain=.62, horizon=(.50, .57, .64), mid=(.30, .35, .42),
+                 zenith=(.20, .24, .30), mid_z=.35, haze=((.6, .66, .72), .25, .3), glow=((0, 0, 0), 40),
+                 side=1.0, cloud=(.72, (.42, .48, .55), (.17, .20, .25)), stars=0, aurora=False, air=(15, 190, .75)),
+    "storm": dict(elev=50, sun=((.72, .84, 1), .45, 8), gain=.36, horizon=(.46, .54, .60), mid=(.24, .29, .36),
+                  zenith=(.12, .15, .20), mid_z=.4, haze=((.6, .66, .72), .2, .4), glow=((0, 0, 0), 40),
+                  side=1.0, cloud=(.75, (.40, .47, .54), (.07, .09, .12)), stars=0, aurora=False, air=(10, 130, .8)),
+    "snow": dict(elev=25, sun=((1, .95, .9), 1.8, 6), gain=.82, horizon=(.72, .76, .82), mid=(.55, .61, .70),
+                 zenith=(.42, .48, .58), mid_z=.4, haze=((.95, .93, .9), .5, .5), glow=((.6, .55, .5), 60),
+                 side=1.0, cloud=(.5, (.72, .76, .82), (.50, .55, .63)), stars=0, aurora=False, air=(15, 170, .8)),
 }
 HAZE_STRENGTH = .45  # far darks lift to ~0.8 of the horizon luma through AgX (reference 0.7-0.9)
 # Haze: colour (None: take the horizon sky) and the strength reached at `end`.
@@ -69,18 +82,24 @@ def _direction(heading, elevation):
     return Vector((math.sin(h) * math.cos(e), math.cos(h) * math.cos(e), math.sin(e)))
 
 
-def _clear():
-    """Remove an earlier Kreelux sky: objects and their data, materials, world, collection."""
-    collection = bpy.data.collections.get(COLLECTION)
-    if collection:
+def _sky_of(scene):
+    return next((c for c in scene.collection.children if c.name.startswith(COLLECTION)), None)
+
+
+def _clear(scene):
+    """Remove an earlier Kreelux sky: objects and their data, materials, world, collection.
+    The other scenes of a season run keep theirs."""
+    others = [s for s in bpy.data.scenes if s != scene and LOOK in s]
+    kept = [_sky_of(s) for s in others]
+    for collection in [c for c in bpy.data.collections if c.name.startswith(COLLECTION) and c not in kept]:
         for obj in list(collection.objects):
             data = obj.data
             bpy.data.objects.remove(obj)
             if data and not data.users:
                 bpy.data.batch_remove([data])
         bpy.data.collections.remove(collection)
-    stale = [m for m in bpy.data.materials if m.name.startswith(CURTAIN)]
-    stale += [w for w in bpy.data.worlds if w.name.startswith(WORLD)]
+    stale = [m for m in bpy.data.materials if m.name.startswith(CURTAIN) and not m.users]
+    stale += [w for w in bpy.data.worlds if w.name.startswith(WORLD) and w not in [s.world for s in others]]
     bpy.data.batch_remove(stale)
 
 
@@ -119,7 +138,7 @@ def _math(nodes, links, op, a, b=0.0):
     return node.outputs[0]
 
 
-def _sky_world(p, to_sun, seed):
+def _sky_world(p, to_sun, seed, fill):
     world = sky_world(WORLD)  # gradient world: TexCoord -> Separate Z -> ramp -> Background
     nodes, links = world.node_tree.nodes, world.node_tree.links
     # sky_world reads the Normal socket, which is not the view direction in EEVEE; Generated is.
@@ -180,6 +199,9 @@ def _sky_world(p, to_sun, seed):
     side.inputs[1].default_value, side.inputs[2].default_value = p["side"] - 1.0, 1.0
     links.new(toward, side.inputs[0])
     strength = _math(nodes, links, "MULTIPLY", side.outputs[0], p["gain"])
+    if fill != 1:
+        seen = nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"]
+        strength = _math(nodes, links, "MULTIPLY", strength, _map(nodes, links, seen, 0, 1, fill, 1))
     background = nodes["Background"]
     links.new(color, background.inputs["Color"])
     links.new(strength, background.inputs["Strength"])
@@ -280,8 +302,12 @@ def _curtains(scene, collection, away, seed):
         obj.visible_shadow = False  # emission only: curtains never shade the ground
 
 
-def sky(scene, preset, *, sun_heading=0.0, sun_elevation=None, seed=0):
-    """Build the sky for `preset`, replace any earlier one, and return its sun/moon light (the shadow key)."""
+def sky(scene, preset, *, sun_heading=0.0, sun_elevation=None, seed=0, fill=1):
+    """Build the sky for `preset`, replace any earlier one, and return its sun/moon light (the shadow key).
+
+    `fill` is the share of the sky's light that falls on the set. Below 1 the shade gets darker and mirrors of the sky
+    dimmer; the sky itself, as the camera sees it, and the sun stay.
+    """
     if preset not in PRESETS:
         raise ValueError(f"Sky preset must be one of {tuple(PRESETS)}, not {preset!r}")
     p = PRESETS[preset]
@@ -292,7 +318,9 @@ def sky(scene, preset, *, sun_heading=0.0, sun_elevation=None, seed=0):
         raise ValueError(f"Sun elevation must be 0 to 90 degrees, not {elevation!r}")
     if type(seed) is not int:
         raise ValueError("Sky seed must be an integer")
-    _clear()
+    if isinstance(fill, bool) or not isinstance(fill, (int, float)) or not 0 < fill <= 1:
+        raise ValueError(f"Sky fill must be over 0 and up to 1, not {fill!r}")
+    _clear(scene)
     collection = bpy.data.collections.new(COLLECTION)
     scene.collection.children.link(collection)
     collection["kreelux_sun_heading"] = float(sun_heading)
@@ -301,13 +329,40 @@ def sky(scene, preset, *, sun_heading=0.0, sun_elevation=None, seed=0):
     light = sun_light(collection, "Kreelux Moon" if p["stars"] else "Kreelux Sun", to_sun * 50,
                       -to_sun, energy, color, True)
     light.data.angle = math.radians(angle)
-    scene.world = _sky_world(p, to_sun, seed)
+    scene.world = _sky_world(p, to_sun, seed, fill)
     # The linear radiance at the horizon is the colour land fades to in distance_haze.
     scene.world["kreelux_horizon"] = [v * p["gain"] for v in p["horizon"]]
     if p["aurora"]:
         _curtains(scene, collection, sun_heading + 180, seed)
     _refresh_haze(scene)
     return light
+
+
+def look_scene(scene, preset, **sun):
+    """The same place, camera and frames under another sky: a linked copy of `scene`, and its shadow key.
+
+    Name the copy and the key as `scene` and `shadow_key` of a part of the shot in the render plan. The copy leaves out
+    the sun lamps of `scene`. `sun` goes to sky(). Do it last: things added to `scene` later are not in the copy.
+    """
+    name = f"{scene.name} {preset}"
+    if name in bpy.data.scenes:
+        bpy.data.scenes.remove(bpy.data.scenes[name])
+    scene[LOOK] = scene.get(LOOK, "first")  # _clear keeps the sky of every scene marked so
+    copy = scene.copy()
+    copy.name, copy.world, copy[LOOK] = name, None, preset
+    if earlier := _sky_of(copy):
+        copy.collection.children.unlink(earlier)
+    for obj in [o for o in copy.collection.objects if o.type == "LIGHT" and o.data.type == "SUN"]:
+        copy.collection.objects.unlink(obj)
+    for node in _haze_tree(copy).nodes:
+        if node.type == "R_LAYERS":
+            node.scene = copy
+    key = sky(copy, preset, **sun)
+    if "air" in PRESETS[preset]:
+        start, end, strength = PRESETS[preset]["air"]
+        haze = json.loads(copy.compositing_node_group.get("kreelux_haze", "{}"))  # the first scene's own
+        distance_haze(copy, start=start, end=end, strength=strength, exempt=haze.get("exempt", ()))
+    return copy, key
 
 
 def _haze_tree(scene):
@@ -372,7 +427,7 @@ def distance_haze(scene, *, color=None, start, end, strength=None, exempt=(), pr
     view_layer = scene.view_layers[source.layer] if source.layer in scene.view_layers else scene.view_layers[0]
     view_layer.use_pass_z = True
     # The aurora curtains are meshes, but they are sky: matte them out with the exempt objects.
-    sky_objects = bpy.data.collections.get(COLLECTION)
+    sky_objects = _sky_of(scene)
     matted = exempt + tuple(o.name for o in sky_objects.objects if o.type == "MESH") if sky_objects else exempt
     if matted and not view_layer.use_pass_cryptomatte_object:
         view_layer.use_pass_cryptomatte_object, view_layer["kreelux_crypto"] = True, True

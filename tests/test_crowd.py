@@ -22,7 +22,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_crowd import (BIB, DETAIL, DIGITS, HAIR_STYLES, HAIRS, HATS, HEADING_JITTER, HEADS, HEIGHT,  # noqa: E402
                          JACKETS, MAX_MEMBERS, POSE_SETS, POSES, REACH, SHIRTS, SKINS, build_crowd)
-from fast_eevee_scene import TRIANGLE_BUDGET, configure_scene, visible_triangles  # noqa: E402
+from fast_eevee_scene import configure_scene, visible_triangles  # noqa: E402
 
 FPS = 60
 AREA = (-45, -30, 45, 30)
@@ -311,7 +311,7 @@ def main(out):
     # Budget, then one saved-and-reopened Fast EEVEE frame of the full crowd and a close crop.
     scene.frame_set(scene.frame_start + 30)
     triangles = visible_triangles(scene, bpy.context.view_layer, shadow_key="Sun")
-    assert triangles < 300_000 and triangles < TRIANGLE_BUDGET, triangles
+    assert triangles < 300_000, triangles
     framed = [world_to_camera_view(scene, scene.camera, Vector(row["position"]) + Vector((0, 0, z)))
               for row in table for z in (0, 1.8)]
     assert all(0 < p.x < 1 and 0 < p.y < 1 and p.z > 0 for p in framed)

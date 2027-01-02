@@ -35,6 +35,8 @@ def lavfi(path, src):
 
 with TemporaryDirectory() as tmp:
     tmp = Path(tmp)
+    (tmp / "01_formula").mkdir()
+    (tmp / "01_formula/beat-table.md").write_text("Rules: old")  # test_scene_music.py covers the checks of new videos
     voice, bed, short_bed, sfx = (tmp / n for n in ("voice.wav", "bed.wav", "short_bed.wav", "sfx.wav"))
     # Voice: 0.6 s bursts of 300 Hz each second for 8 s. Bed: steady pink noise. SFX: one 2 kHz blip at 8.5 s.
     lavfi(voice, "aevalsrc=0.3*sin(2*PI*300*t)*lt(mod(t\\,1)\\,0.6):s=48000:d=8")

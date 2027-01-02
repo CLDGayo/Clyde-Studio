@@ -6,9 +6,10 @@
 
     uv run "$HOME/.codex/skills/kreelux/scripts/measure_short.py" final.mp4 \
       [--words 03_audio/take-words.json] [--captions final.mp4.captions.json] \
-      [--profile hybrid|continuous|reference|film|fast-cut|ocean|long-hybrid|long|long-film|none] [--format 9:16|16:9|1:1|3:4|native] [--fps 24|60] [--out report.json]
+      [--profile continuous|hybrid|reference|film|fast-cut|ocean|long|long-hybrid|long-film|none] [--format 9:16|16:9|1:1|3:4|native] [--fps 24|60] [--out report.json]
+      [--preview] [--hold 61.0-62.5] [--rules old|new]
 
-The default is hybrid tracking with brief film inserts. Use long-hybrid for long form.
+The default is continuous SensBlox-style tracking. Use long for long form.
 Without VIDEO it measures only the narration in --words (the Step 3 voice check).
 Picture: format, identical frames, cuts (ffmpeg scene scores or masked luma with protected captions), shot lengths, cuts on
 sentence starts, camera-moving fraction (optical flow on a 270 px wide grey proxy
@@ -18,6 +19,11 @@ moves by a grey level on average and optical flow sees no camera move. Sound: eb
 Narration: wpm, pauses over 0.4 s, longest pause and voiced fraction. Captions:
 the burn_captions sidecar's on-screen fraction. Each check is pass, warn or fail;
 the exit code is 1 when any check fails.
+With VIDEO and --words, a film that ends before its last word fails in every video and profile.
+A new video (targets.py settles it by the path) is also held to the limits of
+references/targets.md: does the camera move, does the picture ever stop, are the pauses few
+and does the film end soon after the last word. The picture is stopped while the camera is still
+and under 3% of the picture moves by itself, in steps of 1/6 s. A written reason lets a miss pass.
 """
 
 import argparse
@@ -34,6 +40,7 @@ import cv2
 import numpy as np
 
 from delivery_format import RASTERS, RATES, settings
+from targets import LIMITS, episode, is_long, judge, plan, reasons, rows as table_rows, why
 
 PROXY_W = 270  # flow, cut and pop proxy
 # Identity proxy and the worst 8x8 block's mean grey difference (0-255) for a repeated frame.
@@ -46,6 +53,10 @@ CUT_GUARD_S, POP_GROUP_S, FLASH_S = 0.1, 0.05, 0.15  # no pops this near a cut; 
 FROZEN_TAIL_S = 0.25
 SENTENCE_WINDOW = (-0.1, 0.3)
 PAUSE_S = 0.4
+CUT_OFF_S = -0.1  # seconds after the last word: below this the film cuts the voice off
+FLOW_H = 480  # the stopped picture is measured on a grey proxy this tall, whatever the format
+OWN_SPEED, OWN_SHARE = 0.03, 0.03  # picture heights/s that count as moving; a smaller share of the picture is no action
+DIS = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST)
 
 # (check id, metric, min, max, status when missed, optional warn band (min, max))
 LOUDNESS = [
@@ -56,6 +67,7 @@ LOUDNESS = [
 ]
 # Blender's sRGB label on a BT.709 movie: some players then show other colours.
 COLOUR = ("colour_label", "bt709", 1, None, "warn")
+STRICT_PAUSES = ("pauses", "pauses_over_0_4s", None, 15, "fail")  # stricter than targets.py, so it stays
 PROFILES = {
     "reference": [
         ("runtime", "duration_s", 130, 150, "warn"),
@@ -73,7 +85,7 @@ PROFILES = {
         COLOUR,
         *LOUDNESS,
         ("wpm", "wpm", 180, 195, "fail"),
-        ("pauses", "pauses_over_0_4s", None, 15, "fail"),
+        STRICT_PAUSES,
         ("longest_pause", "longest_pause_s", None, 1.2, "fail"),
         ("captions", "caption_coverage", 0.97, None, "warn"),
     ],
@@ -103,7 +115,7 @@ PROFILES = {
         COLOUR,
         *LOUDNESS,
         ("wpm", "wpm", 180, 205, "fail"),
-        ("pauses", "pauses_over_0_4s", None, 15, "fail"),
+        STRICT_PAUSES,
         ("longest_pause", "longest_pause_s", None, 1.5, "fail"),
         ("captions", "caption_coverage", 0.97, None, "warn"),
     ],
@@ -126,7 +138,7 @@ PROFILES = {
 }
 # Keep the original reference rules for previously approved narrator-led episodes.
 # Dialogue can include reaction pauses in both continuous and film-style Shorts.
-DEFAULT_PROFILE = "hybrid"
+DEFAULT_PROFILE = "continuous"
 SHORT_VOICE = [
     ("wpm", "wpm", 145, 195, "fail"),
     ("pauses", "pauses_over_0_4s", None, 60, "warn"),
@@ -138,7 +150,7 @@ PROFILES["continuous"] = [rule for rule in PROFILES["reference"] if rule[0] not 
 # An insert may push in or hold still. Derive the actual edit mix from the shot routes
 # in hybrid_camera.mjs. Optical flow is only a warning for unusually static footage.
 _HYBRID_REPLACED = {"cuts", "cuts_per_min", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving"}
-for _profile, _base in ((DEFAULT_PROFILE, "continuous"), ("long-hybrid", "long")):
+for _profile, _base in (("hybrid", "continuous"), ("long-hybrid", "long")):
     PROFILES[_profile] = [
         *(rule for rule in PROFILES[_base] if rule[0] not in _HYBRID_REPLACED),
         ("camera_moving", "camera_moving_fraction", 0.70, None, "warn"),
@@ -159,6 +171,93 @@ PROFILES["film"] = [
       and r[0] not in {"cuts", "median_shot", "long_takes", "cuts_on_sentence", "camera_moving", "unique_frames"}),
     *SHORT_VOICE,
 ]
+# New videos: the checks of targets.py and the metric each one judges.
+TARGETS = {"camera-moves": "camera_moves_share", "stopped": "stopped_share", "longest-stop": "longest_stop_s",
+           "all-still": "all_still_s", "end-moves": "end_stopped_s", "pauses": "pauses_over_0_4s",
+           "pause-seconds": "pause_seconds", "long-pauses": "pauses_over_1s", "ending": "after_last_word_s"}
+FROM_WORDS = {"wpm", "pauses_over_0_4s", "longest_pause_s", "cuts_on_sentence_fraction", "all_still_s", "pause_seconds",
+              "pauses_over_1s", "after_last_word_s"}
+NOT_IN_PREVIEW = {"wpm", "captions", COLOUR[0], *(rule[0] for rule in LOUDNESS)}
+
+
+def new_rules(profile: str) -> list[tuple]:
+    """The profile's rules for a new video, without those targets.py takes over. Warn bands keep their old margins."""
+    unique = ("unique_frames", "unique_fraction", 0.99, None, "fail")   # the hold of plan 08 repeats its frames
+    camera = ("camera_moving", "camera_moving_fraction", 0.95, None)   # camera-moves decides, and takes a reason
+    swap = {LOUDNESS[1]: (*LOUDNESS[1], (-12.5, -9.5)), SHORT_VOICE[0]: ("wpm", "wpm", 145, 215, "fail"),
+            unique: (*unique, (0.96, None)), (*camera, "fail"): (*camera, "warn")}
+    gone = set(TARGETS) - ({"pauses"} if STRICT_PAUSES in PROFILES[profile] else set())
+    if profile == "film":
+        cuts, shot, camera = PROFILES["film"][:3]
+        swap |= {cuts: (*cuts[:2], 14, 36, "fail", (11, 40)), shot: (*shot[:2], 1.4, 3.2, "fail", (1.1, 4.0))}
+        gone.add(camera[0])
+    return [swap.get(rule, rule) for rule in PROFILES[profile] if rule[0] not in gone]
+
+
+def target_names(profile: str) -> list[str]:
+    """The checks of targets.py that this profile has."""
+    if profile in ("fast-cut", "none"):
+        return []
+    return ["stopped", "end-moves"] if profile.startswith("long") else list(TARGETS)
+
+
+def planned(hold: tuple[float, float], fps: float, folder: Path) -> bool:
+    """Whether a row of plan 08's table of still shots covers the hold, give or take two frames or one decimal of a second."""
+    def spans(cell: str) -> list[tuple[int, int]]:
+        return [(int(a), int(b)) for a, b in re.findall(r"(\d+)\s*[-–]\s*(\d+)", cell)]
+    text = plan(folder, 8)
+    shots = [(row["shot"], spans(row["frames"])) for row in table_rows(text, "Shot", "Frames", "Scene Block")]
+    first = min((a for _, found in shots for a, _ in found), default=1)
+    start, end, play = first + hold[0] * fps, first + hold[1] * fps - 1, max(2, .06 * fps)
+    for row in table_rows(text, "Still shot or hold", "Frames", "Why"):
+        still = spans(row["frames"])
+        if row["frames"].casefold() == "all":
+            still = [span for shot, found in shots for span in found
+                     if re.search(rf"\b{re.escape(shot)}\b", row["still shot or hold"])]
+        if any(a - play <= start and end <= b + play for a, b in still):
+            return True
+    return False
+
+
+def cut_off(metrics: dict) -> list[dict]:
+    """The one check of the ending that every video and profile has. No reason excuses it."""
+    left = metrics.get("after_last_word_s", 0)
+    return [] if left >= CUT_OFF_S else [{
+        "id": "ending", "value": left, "target": [CUT_OFF_S, None], "status": "fail",
+        "help": f"The words run {-left:g} s past the end of the film. Export the film with its whole voice, or pass "
+                "the words file that belongs to it."}]
+
+
+def target_checks(profile: str, metrics: dict, home: Path, hold: tuple[float, float] | None = None) -> list[dict]:
+    """The checks of targets.py that this profile has and these metrics can answer. home: a file of the video."""
+    names, folder = target_names(profile), episode(home)
+    let = reasons(folder) if folder else {}
+    soft = profile.startswith("long") or is_long(home, metrics.get("duration_s", metrics.get("last_word_s", 0)))
+    checks = []
+    if hold and names and "fps" in metrics and not (folder and planned(hold, metrics["fps"], folder)):
+        # no reason excuses it, because what the hold covers is in none of the other numbers
+        checks.append({"id": "hold", "value": list(hold), "target": [None, None],
+                       "status": "fail" if folder and not soft else "warn",
+                       "help": "No row of plan 08 covers this hold. Check the seconds, or add the hold to its table "
+                               "| Still shot or hold | Frames | Why |"})
+    for name in names:
+        value = metrics.get(TARGETS[name])
+        if value is None or name == "pauses" and STRICT_PAUSES in PROFILES[profile]:
+            continue
+        if name == "ending" and value < CUT_OFF_S:   # cut_off() has failed it
+            continue
+        if LIMITS[name][0].endswith("%"):
+            value = round(value * 100, 2)
+        row = judge(name, value, let, soft)
+        status = {"miss": "fail", "note": "warn"}.get(row["status"], "pass")
+        checks.append({"id": name, "value": value, "target": [row["low"], row["high"]], "status": status})
+        if row["reason"]:
+            checks[-1]["excused"] = row["reason"]
+        elif status == "fail":
+            checks[-1]["help"] = ("See references/targets.md. If the story needs it, add a line to a table "
+                                  "| Exception | Reason | in the story table, a plan or qa/review_log.md: "
+                                  f"| {name} | why, in a few words |")
+    return checks
 
 
 def run(cmd):
@@ -255,6 +354,51 @@ def camera_moving(prev, cur, mask, fps):
     return pan > 0.02 or zoom > 0.01 or flow > 0.03
 
 
+def own_motion(prev: np.ndarray, cur: np.ndarray, keep: np.ndarray, per_s: float) -> tuple[bool, float]:
+    """Whether the camera moves, and the share of the picture that moves once the camera's own move is taken out."""
+    h, w = prev.shape
+    ys, xs = np.mgrid[6:h:12, 6:w:12]
+    ys, xs = ys[keep[ys]], xs[keep[ys]]
+    points = np.stack([xs - w / 2, ys - h / 2], 1).astype(np.float32)
+    flow = DIS.calc(prev, cur, None)[ys, xs]
+    m, _ = cv2.estimateAffinePartial2D(points, points + flow, method=cv2.RANSAC, ransacReprojThreshold=1.5,
+                                       maxIters=500)
+    if m is None:
+        return False, 1.0
+    rest = np.linalg.norm(flow - (points @ m[:, :2].T + m[:, 2] - points), axis=1) / h * per_s
+    pan, zoom = np.hypot(*m[:, 2]) / h * per_s, abs(np.hypot(m[0, 0], m[1, 0]) - 1) * per_s
+    middle = np.median(np.linalg.norm(flow, axis=1)) / h * per_s
+    return bool(pan > 0.015 or zoom > 0.01 or middle > 0.02), float((rest > OWN_SPEED).mean())
+
+
+def stop_metrics(steps: list[tuple[int, int, bool, float]], cuts: list[int], fps: float, seconds: float,
+                 words: list[dict] | None = None, hold: tuple[float, float] | None = None) -> dict[str, float]:
+    """How long the picture stops, from own_motion's steps. A step at a cut says nothing; the planned hold is out."""
+    clear = [step for step in steps if not any(step[0] <= cut <= step[1] for cut in cuts)]
+    stops = []
+    for a, b, moves, own in clear:
+        if moves or own >= OWN_SHARE or hold and hold[0] <= (a + b) / 2 / fps <= hold[1]:
+            continue
+        if stops and stops[-1][1] == a:
+            stops[-1][1] = b
+        else:
+            stops.append([a, b])
+    stops = [(a / fps, b / fps) for a, b in stops]
+
+    def during(a: float, b: float, least: float = 0) -> list[float]:
+        return [min(b, d) - max(a, c) for c, d in stops if min(b, d) - max(a, c) > least]
+    edge = 0.05   # a shorter overlap is only the edge of a step
+    found = {"camera_moves_share": round(sum(step[2] for step in clear) / len(clear), 4) if clear else None,
+             "stopped_share": round(sum(during(0, seconds)) / seconds, 4),
+             "longest_stop_s": round(max(during(0, seconds), default=0), 3),
+             "end_stopped_s": round(sum(during(seconds - 1, seconds, edge)), 3)}
+    if words:
+        silent = [(a["end"], b["start"]) for a, b in zip(words, words[1:]) if round(b["start"] - a["end"], 3) > PAUSE_S]
+        silent += [(0, words[0]["start"]), (words[-1]["end"], seconds)]
+        found["all_still_s"] = round(sum(x for a, b in silent for x in during(a, b, edge)), 3)
+    return found
+
+
 def band_mask(h, w):
     keep = np.ones(h, bool)
     keep[int(BAND[0] * h):int(BAND[1] * h)] = False
@@ -301,8 +445,8 @@ def lane_keep(height, *lanes):
 
 def scan_video(video, info, lanes=None):
     """One decode: scene scores at 160 px (as prep_analysis) and a 540 px grey proxy, halved for diffs and flow.
-    Returns scene frames, d[f] = diff(frame f-1, f), same[f] (frame f repeats f-1), {f: moving} and
-    16x-smaller thumbnails for the flash test."""
+    Returns scene frames, d[f] = diff(frame f-1, f), same[f] (frame f repeats f-1), {f: moving},
+    16x-smaller thumbnails for the flash test and own_motion for every 1/6 s."""
     fps = info["fps"]
     W = ID_W
     H = max(4, round(ID_W * info["height"] / info["width"] / 4) * 4)
@@ -312,6 +456,7 @@ def scan_video(video, info, lanes=None):
     lane, last_diff = 0, 0
     masked_scores = []
     step = max(1, round(fps / SAMPLES_PER_S))
+    sixth, steps, tall_before, shown = max(1, round(fps / 6)), [], None, {0}
     with tempfile.TemporaryDirectory() as tmp:
         graph = "[0:v]"
         if not lanes:
@@ -332,6 +477,12 @@ def scan_video(video, info, lanes=None):
                 big_keep = lane_keep(H, old_lane, lane)
                 keep = lane_keep(h, old_lane, lane)
                 mask = np.broadcast_to(keep[:, None], (h, w)).astype(np.uint8) * 255
+            shown.add(lane)
+            if f % sixth == 0:
+                tall = cv2.resize(big, (round(FLOW_H * W / H), FLOW_H), interpolation=cv2.INTER_AREA)
+                if f:
+                    steps.append((f - sixth, f, *own_motion(tall_before, tall, lane_keep(FLOW_H, *shown), fps / sixth)))
+                tall_before, shown = tall, {lane}
             g = cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA)
             if lanes:
                 thumb = cv2.resize(g, (w // 8, h // 8), interpolation=cv2.INTER_AREA).astype(np.int16)
@@ -365,7 +516,7 @@ def scan_video(video, info, lanes=None):
         if proc.wait():
             raise RuntimeError(f"ffmpeg could not decode {video}")
         scores = masked_scores if lanes else parse_scores((Path(tmp) / "scores.txt").read_text())
-    return scores, np.array(d), np.array(same), moving, np.array(thumbs, np.int16)
+    return scores, np.array(d), np.array(same), moving, np.array(thumbs, np.int16), steps
 
 
 def runs_of(flags):
@@ -454,6 +605,8 @@ def narration_metrics(words):
     starts = sentence_starts(words)
     return {"words": len(words), "wpm": round(len(words) / span * 60, 1),
             "pauses_over_0_4s": sum(g > PAUSE_S for g in gaps), "longest_pause_s": round(max(gaps, default=0), 3),
+            "pause_seconds": round(sum(g for g in gaps if g > PAUSE_S), 3), "pauses_over_1s": sum(g > 1 for g in gaps),
+            "last_word_s": words[-1]["end"],
             "voiced_fraction": round(sum(w["end"] - w["start"] for w in words) / span, 3),
             "mean_sentence_words": round(len(words) / len(starts), 1)}
 
@@ -474,7 +627,8 @@ def grade(value, lo, hi, miss, warn=None):
     return "warn" if warn and inside(*warn) else miss
 
 
-def measure(video=None, *, words=None, captions=None, profile=DEFAULT_PROFILE, delivery=None, fps=None):
+def measure(video=None, *, words=None, captions=None, profile=DEFAULT_PROFILE, delivery=None, fps=None,
+            rules=None, hold=None, preview=False):
     if profile not in PROFILES:
         raise ValueError(f"Unknown profile {profile!r}; use one of {', '.join(PROFILES)}.")
     if video is None and words is None:
@@ -484,6 +638,9 @@ def measure(video=None, *, words=None, captions=None, profile=DEFAULT_PROFILE, d
         if video is None:
             raise ValueError("Delivery checks require a video")
         target = settings(delivery if delivery is not None else "9:16", fps)["take"]
+    files = [path for path in (video, words) if path]
+    home = next((path for path in files if episode(path)), files[0])
+    age, because = (rules, None) if rules else why(home)
     rows = json.loads(Path(words).read_text()) if words else None
     side = json.loads(Path(captions).read_text()) if captions else None
     metrics = {}
@@ -492,9 +649,16 @@ def measure(video=None, *, words=None, captions=None, profile=DEFAULT_PROFILE, d
         if target and "fps" not in info:
             raise ValueError("Delivery input contains no video track")
         metrics.update(info)
+        if hold and not 0 <= hold[0] < hold[1] <= info["duration_s"] + 0.1:   # also false for nan
+            raise ValueError(f"The hold {hold[0]:g}-{hold[1]:g} does not lie inside this film of {info['duration_s']:g} s. "
+                             "Give --hold in seconds, not in frames, such as 61.0-62.5.")
         if "fps" in info:
             lanes = caption_lanes(side, info)
-            metrics.update(picture_metrics(*scan_video(video, info, lanes), info["fps"]))
+            *scan, steps = scan_video(video, info, lanes)
+            metrics.update(picture_metrics(*scan, info["fps"]))
+            seconds = metrics["frames"] / info["fps"]
+            cuts = [c["frame"] for c in metrics["cut_list"]]
+            metrics.update(stop_metrics(steps, cuts, info["fps"], seconds, rows, hold))
             if lanes:
                 if side["frames"] != metrics["frames"]:
                     raise ValueError("Caption lanes do not match the decoded frame count")
@@ -504,9 +668,10 @@ def measure(video=None, *, words=None, captions=None, profile=DEFAULT_PROFILE, d
                 metrics.update(check_timestamps(video, target["fps"], metrics["frames"]))
             if rows:
                 metrics["cuts_on_sentence_fraction"] = cuts_on_sentences(metrics["cut_list"], rows, info["fps"])
+                metrics["after_last_word_s"] = round(seconds - rows[-1]["end"], 3)
         if info["has_audio"]:
             metrics.update(loudness(video))
-    if rows:
+    if rows or rows is not None and age == "new":
         metrics.update(narration_metrics(rows))
     if captions:
         if target and (side.get("size") != [target["width"], target["height"]]
@@ -515,21 +680,41 @@ def measure(video=None, *, words=None, captions=None, profile=DEFAULT_PROFILE, d
         first = side["events"][0]["frame"] if side["events"] else side["frames"]
         metrics["caption_coverage"] = round((side["frames"] - first) / side["frames"], 4)
     checks = []
-    rules = PROFILES[profile]
+    limits = new_rules(profile) if age == "new" else PROFILES[profile]
     if target:
         # Opt-in format checks replace only raster/rate expectations, never the pace or audio rules.
         exact = dict(width=target["width"], height=target["height"], fps=target["fps"],
                      aspect=round(target["width"] / target["height"], 4), avg_fps=target["fps"],
                      square_pixels=True, constant_rate=True, unrotated=True)
-        rules = [(k, k, v, v, "fail") for k, v in exact.items()] + [r for r in rules if r[0] not in exact]
-    for cid, key, lo, hi, miss, *warn in rules:
+        limits = [(k, k, v, v, "fail") for k, v in exact.items()] + [r for r in limits if r[0] not in exact]
+    for cid, key, lo, hi, miss, *warn in limits:
         if metrics.get(key) is not None:
             checks.append({"id": cid, "value": metrics[key], "target": [lo, hi],
                            "status": grade(metrics[key], lo, hi, miss, *warn)})
+    checks += cut_off(metrics)
+    if age == "new":
+        checks += target_checks(profile, metrics, home, hold)
+        if rows is None:
+            wanted = [*(rule[:2] for rule in limits), *((name, TARGETS[name]) for name in target_names(profile))]
+            skip = NOT_IN_PREVIEW if preview else ()
+            unread = dict.fromkeys(cid for cid, key in wanted if key in FROM_WORDS and cid not in skip)
+            if unread:
+                checks.append({"id": "words", "value": None, "target": [None, None], "status": "warn",
+                               "help": f"Not checked without --words: {', '.join(unread)}. Pass the aligner's words JSON."})
+    if preview:
+        checks = [check for check in checks if check["id"] not in NOT_IN_PREVIEW]
     status = next((s for s in ("fail", "warn") if any(c["status"] == s for c in checks)), "pass")
     return {"tool": "kreelux.measure_short", "version": 1, "video": str(video) if video else None,
-            **({"delivery": target} if target else {}),
+            **({"delivery": target} if target else {}), **({"hold": list(hold)} if hold else {}),
+            "rules": age, **({"rules_because": because} if because and age == "new" else {}),
             "profile": profile, "metrics": metrics, "checks": checks, "status": status}
+
+
+def span(text: str) -> tuple[float, float]:
+    start, end = map(float, text.split("-"))
+    if start >= end:
+        raise ValueError
+    return start, end
 
 
 def main():
@@ -540,18 +725,26 @@ def main():
     parser.add_argument("--profile", default=DEFAULT_PROFILE, choices=list(PROFILES))
     parser.add_argument("--format", dest="delivery", choices=RASTERS, help="strict delivery raster, independent of pace")
     parser.add_argument("--fps", type=int, choices=RATES, help="strict frame rate, default 60 for native and 24 otherwise")
+    parser.add_argument("--preview", action="store_true",
+                        help="judge only the picture, pauses and ending, for a moving preview without its sound")
+    parser.add_argument("--hold", type=span, metavar="START-END",
+                        help="the one hold that plan 08 names, in seconds, such as 61.0-62.5: not counted as stopped")
+    parser.add_argument("--rules", choices=("old", "new"), help="for a file outside its episode; else the path decides")
     parser.add_argument("--out", type=Path, help="write the JSON report here")
     args = parser.parse_args()
     if args.video is None and args.words is None:
         parser.error("Pass a VIDEO, --words, or both.")
     if args.video is None and (args.fps or args.delivery):
         parser.error("--format and --fps need a video")
+    if args.video is None and args.hold:
+        parser.error("--hold needs a video")
     report = measure(args.video, words=args.words, captions=args.captions, profile=args.profile,
-                     delivery=args.delivery, fps=args.fps)
+                     delivery=args.delivery, fps=args.fps, rules=args.rules, hold=args.hold, preview=args.preview)
     text = json.dumps(report, indent=1)
     if args.out:
         args.out.write_text(text + "\n")
-    print(json.dumps({"status": report["status"], "checks": report["checks"]}, indent=1))
+    shown = ("status", "rules", "rules_because", "hold", "checks")
+    print(json.dumps({key: report[key] for key in shown if key in report}, indent=1))
     sys.exit(1 if report["status"] == "fail" else 0)
 
 

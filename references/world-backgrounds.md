@@ -12,12 +12,26 @@ During Steps 5–8, stage the modules below from the installed scripts folder wi
 
 | Module and constructor | Use |
 |---|---|
-| `quay_town.mjs` · `quayTown` | Seeded facades, roofs, windows, lamps, trees and furniture grouped by material. Set the block count, depth, street width and seed for this location. |
+| `quay_town.mjs` · `quayTown` | Seeded facades, roofs, windows, lamps, trees and furniture. Set the block count, depth, street width and seed for this location. For a [new video](targets.md#which-videos) pass `hill: true`: the town climbs behind the quay in 12 streets, with nine house shapes, stairs and a wood on top. See [the hill town](#the-hill-town). |
 | `coastal_escarpment.mjs` · `coastalEscarpment` | Layered cliffs, paths, ladders and landing lights. Check the returned ladder and rock positions at each contact. Use water only where it should be visible. |
 | `intertidal.mjs` · `intertidal` | Uneven ridges, grain, changing roughness and shallow channels. Place on the exposed bed. Animate the advancing water with the separate tidal tools. |
 | `work_crew.mjs` · `workCrew` | Independent teams coordinate hauling, fixing, inspecting and signaling while standing or sitting on a level deck. Use the same origin, first bay at local Z −10.8 and spacing as the cliff. Keep crew groups within the built promenade. |
 
 Use `crew.update(seconds)` before every rendered frame. Bake the returned animated controls. Test the grip offsets against the line, the ground under the shoes, and actual mesh clearance. The built-in `measure()` checks local shoe bounds, distance to the rope segment and center spacing. Inspect the moving scene for collisions and screen occlusion too. Match crowd density, distinct silhouettes, tasks, street detail and horizon depth in at least two wide views. Count what is visible separately from what is instantiated. Check terrain boundaries on the whole route, especially after a camera turn. Run `node tests/test_work_crew.mjs TAKE_DIRECTORY` from the skill folder.
+
+### The hill town
+
+```js
+const town = quayTown(T, scene, {hill: true, seed: 7, eyes: [[1, 1.6, -60], [24, 17, -150]]})
+actor.position.y = town.height(x, z)   // the ground anywhere: quay, streets, each stair step, the wood
+```
+
+- `eyes` are the places where the cameras stand. A house near one of them gets every roof tile and shutter, a house over 90 m away only its shape, colour and windows. One more eye above the roofs adds about 200,000 triangles.
+- The whole town has about 630,000 triangles with one eye on the quay. From there about 70 houses are in view with a wide lens, 40 to 70 with a longer one.
+- In front of the town nothing is drawn. It starts at x 7, though `town.height()` says 0 there too. The promenade of `coastalEscarpment` fits as it is: x 0 to 7 at the same height, with a rail, a cliff and the sea 39 m below (`height`, at least 8). For a low quay build the paving, its edge and the water yourself.
+- `town.stairs` lists the foot and the head of each flight. The upper flights are steep, so let people walk on the lower ones.
+- It ends about 280 m behind the quay. Add an open sea or the `skyline` from `landscape.mjs` for what lies further away. In a new video pass it `{radius: 1200, relief: 75}` and set the camera's `far` beyond that. Its usual sky stands at 420 m and hides everything behind it, also the sea.
+- Without `hill` it stays the old flat town, for the films that use it.
 
 ### Coastal detail and action
 
@@ -54,6 +68,34 @@ Work on copies. Isolate shared mesh data, material slots, node groups and images
 
 Use the same criteria for existing models, kit parts and replacements. Treat procedural layout geometry as a starting point. Preserve story-specific forms, colors, readable clues, collider clearances and motion. Spend geometry on the silhouette and visible construction first. Use instancing and lower detail for distant repeats within the existing budget.
 
+## Judge the finished shot
+
+Use the existing plan, design views and Checkpoint 1 to catch weak work before the first movie. For each setting and important asset, identify what the audience should recognize, where the camera reveals the most and which pose could expose a shortcut. Spend the detail budget on what survives in that view. A quiet field or a plain tool can be convincing without extra clutter.
+
+**Give the view a destination.** Look past the actors in the opening, widest and reverse views. What tells the viewer where the road goes, how large this place is and what lies beyond it? Compose a distinct skyline, an identifiable landmark and varied intervals of near and far detail where the map supports them. Frame the landmark through a useful gap in the trees or buildings. Check that it stays legible through camera moves and changes of light without competing with faces or the action.
+
+**Show distance in the geometry.** For a clear mountain vista, overlap foothills, broken ridgelines and separate summits. Vary their profiles, scale, value and color. Nearby trees should travel across the frame while far peaks barely shift. Check that the distant range holds its bearing through turns. When clear air is requested, keep the ridges visible without fog. Follow the approved weather and geography elsewhere. A coastal horizon or city skyline needs its own solution.
+
+**Look underneath and behind the model.** Inspect the closest planned angle and a revealing side, back or underside as the object turns. Follow the visible edge into its thickness, backing, fastener or lining. Check hair, sleeves and seams through the extreme poses. Keep intended openings, such as a visor, clear. Where a solid edge disappears, add the missing side or inner faces to the working mesh. Preserve intentional thin materials such as paper and turn the readable face toward the camera during the exchange.
+
+**Check the action in context.** Compare the displayed, carried and worn versions against the planned reveal. The item must be visible when the audience needs to recognize it. Check the grip from offer through release, the foot and its support at landing, and the surface immediately before and after an impact. A background figure also needs a reason to move and a place to land. Show new damage at contact. Watch turns, reveals and handoffs at normal speed at the delivery aspect ratio.
+
+In the [existing review](#review-the-built-assets), pair the most revealing wide view with the relevant close or moving view. State what reads clearly and what remains weak. For a correction, compare the same angle and pose before and after, then check nearby frames for clipping, lost texture or a blocked expression. Keep the existing approvals and repair limits.
+
+## Check continuity in motion
+
+Use the existing shot plan and review log. For a correction, record what the viewer noticed, the source of the problem, a time or frame that reveals it and how to tell the fix held. Revisit that case when the model, camera, lighting or mix changes. Keep series-specific designs with the series.
+
+**Recurring props.** Check the source model and texture against the asset manifest before naming a pack. Distinguish supplied meshes, local fitting changes and placeholders. Compare the approved print, orientation, backing and silhouette at phone size on the table, in hand and on display. For example, a map must show its landmark upright while retaining the approved paper and rolled edges. Save the approved combination for reuse.
+
+**Faces and openings.** Scrub the nearest moving pose at native pixels, including shallow views from below and each fitted variant. A thin line that changes into dots through a visor can be an edge-on face. Isolate the shell, lining, texture mask and glint separately. Check texture bleed and overlapping surfaces. Remove a spanning face only where real inner walls already close the rim. Recheck the opening, cheeks, shadows and expression as the head tilts.
+
+**Who stays in the scene?** Track each witness, animal and patrol across adjacent cuts until a motivated exit. Show the reaction at impact and keep eyelines on the cause. Distinguish an intentional crop from an actor being removed. Check distant silhouettes for two animals reading as one. Watch takeoff, foot clearance and landing against the actual support height, including background action.
+
+**Light and screen direction.** Compare the last frame before a reveal with the first after it. Project the actual light and caster through each camera. Trace the moving shadow relative to the actor’s feet, gaze and approach. Keep the light direction consistent when the camera reverses. For sun effects, tie bloom and flare to that same source. Fade at the frame edge, behind occluders and at night. Check bright sky, obstructed sky and close faces in the captured movie with the intended shaders.
+
+**Sound and replay.** Listen to the encoded cut at normal speed and phone volume. Check entrances for appropriate calls, footsteps and replies. Keep them distinct under narration. Listen for unplanned gaps or passages reduced to a low drone. Time any deliberate rest to a story beat. Follow the user's track priorities and preserve supplied credits for excerpts used. For a continuous music loop, compare the source position and gain across the join and play the ending straight into the opening.
+
 ## Review the built assets
 
 Use the existing Step 6 review and Checkpoint 1. Before presenting the first result, inspect saved Three.js renders against the reference. For existing native setup, inspect the approved EEVEE views. Review the actual build, including set dressing outside the prop list. Check each distinct model or visibly different variant at its largest planned screen size. Combine crops from existing camera frames into a labeled sheet. One frame can cover several items. Use the intended camera or identify a provisional view and recheck it in Step 7.
@@ -84,6 +126,42 @@ For each outdoor location, including reused sets, plan these layers once across 
 | Background | Distant roofs, mountain ridges, islands or open water remain recognizable beyond the action. Landmarks keep their bearings across cuts. |
 | Horizon | The ocean meets the sky, successive ridges soften with distance or a skyline closes the view. Haze preserves visible depth in the approved weather. |
 
+**Fill the view behind the people.** In a new video these layers have [numbers](targets.md#the-numbers): near is up to 30 m from the camera, middle 30 to 90, far 90 to 200, and the last layer is everything beyond.
+
+- Put things that people know into each of the first three, at least five in each: houses, trees, boats, rocks, lamps. The fullest view shows at least 30, every other wide view at least 20. Wide are the shots that say `far` in plan 07, and those that say `above` when the world more than 17 m away fills 30% of the picture. A look down at a bed is not wide.
+- Let the ground climb behind the actors by at least 15 degrees, so each row shows above the one in front. On flat land use a taller row, a hill or a bridge.
+- Keep something we know in the far distance in more than half of the film: a town across the bay, a tower, a mountain. In a third of it look even further, to the open sea or a far coast.
+- Open the view at least twice for two seconds, and look down once from 6 m or higher. Show each outdoor place once from above its roofs or trees.
+- Keep the space around the actor calm: no post, lamp or roof line grows out of a head.
+- A story that stays underground, in one room or in fog can't show this. Write its [reason](targets.md#target-stop-line-and-reason) instead of adding a town.
+
+### Names that can be counted
+
+The [world scan](three-animation.md#checkpoint-1-in-threejs) looks through the film's cameras and finds things by their names in the scene. Give each one its own group or mesh with its plain English word and a number, such as `HOUSE_012`, `TREE_003` or `BOAT_red_1`.
+
+- It counts lighthouse, house, cabin, cottage, hut, villa, shop, store, hotel, tower, building, church, castle, temple, barn, mill, windmill, tree, palm, pine, boat, ship, rock, boulder, wreck, iceberg, lamp, car, truck, bus, train, bridge, statue and tent. On a shelf it counts what is called `BOOK`, so use that word for jars and toys too, and `SHELF` for the boards. Of the compounds only `LAMPPOST` and those that end in house or boat count too, such as `FARMHOUSE` and `SAILBOAT`. Write all others apart: `PALM_TREE`, `BOOK_SHOP`.
+- Many copies in one instanced mesh need the plural, `HOUSES`, and so does a group whose meshes are one thing each. A whole street merged into one mesh counts as one thing. The scan says so: `HOUSE_ROW is 22 m wide and counts as one house`. It stays silent about buildings, towers, hotels and ships, because one of them may be that wide.
+- Pieces add nothing. What stands on a bigger piece with the same word belongs to that thing, whatever its name says: `HOUSE_WALLS`, `HOUSE_ROOFS` and `HOUSE_CURTAINS` are one house for each wall. A name that says only what it is, such as `HOUSE_12` or `PALM`, is always a thing of its own. Never name a whole thing after a piece: `BUILDING_glass_3` counts as glass, so call it `BUILDING_3`.
+- Write the number straight after the thing: `HOUSE_1_front`, `HOUSE_1_roof` and `HOUSE_1_mailbox` are one house.
+- Trees and rocks may grow into each other, so there only trunks carry. Call the rest crown, leaves, foliage, fronds, needles, branches or twigs.
+- Call the land `HILL`, `CLIFF`, `GROUND` or the like and the water `SEA` or `OCEAN`, on the mesh or on the group right above it. The scan knows hills, cliffs and the sea from afar but doesn't count them as things. Plain `GROUND` only shows how the land rises.
+- Everything in a group with a sky word in its name is sky: sky, horizon, cloud, sun, moon, star, haze or air. Keep these words out of the names of groups that hold houses or land.
+- A group that ends in `_ROOT` or `_RIG` is a person or an animal if it holds a torso, body, head or leg with the same first name, as `CLYDE_ROOT` holds `CLYDE_Torso`. If the group's own name holds a counted word, as in `BUS_DRIVER_ROOT`, it needs a torso. What a person wears or holds is not counted.
+- Begin the hero's group with the hero's name, as in `CLYDE_ROOT`. Without it the rise of the land can't be measured.
+- Don't use a counted word for a place or a time. `HOUSE_MORNING` would count as a house.
+
+### One star thing in each place
+
+Choose one thing that the camera visits up close in each place: a boat, a shop front, a signpost, a stove. The eye believes the whole place when this one thing is right.
+
+- **Its own shape,** at least nine kinds of parts, and one picture or mark from the story on it.
+- **It looks used.** Stains, chips and faded paint where hands, weather and time have touched it. Leave new things clean and say so. In the Blender finish `apply_wear` in [finish_surfaces.py](../scripts/finish_surfaces.py) wears the paint you name, on each copy in other places: `apply_wear(objects, {"HullPaint": ("wood", .7)}, seed=1)`. Use `"metal"` for a car or a lamp post, .7 for a star thing, .4 for one that somebody cares for and 1 for a neglected one.
+- **One part shines,** and it stands on something: a trailer, a step, a pair of trestles.
+- **Copies differ.** Open or shut, with a curtain, a lamp or a plant. At most three that look the same stand side by side.
+- **Search first.** Before building it, write into plan 06 what Poly Haven and Sketchfab had and why it did or didn't fit.
+
+Skin, cloth, sand and plain walls stay plain. Mark the star thing on one [test frame](rendering-effects.md#mark-test-frames) for `wear`.
+
 Close the full 360° perimeter with mapped terrain, water or surrounding architecture. Extend surfaces beyond the furthest view of every route, including elevated pullbacks and reflections. An open sea can run uninterrupted to the horizon. Keep the water plane’s outer edge out of sight. Use overlapping terrain, instanced trees and progressively simpler distant geometry within the location budget. Preserve silhouettes and parallax as detail changes. Never hide a short set with dense fog or an invented mountain range.
 
 ### Check the entire camera path
@@ -91,18 +169,48 @@ Close the full 360° perimeter with mapped terrain, water or surrounding archite
 - **Step 6.** Show the layers and what closes each open sightline in the existing wide views. Check the planned opening, widest reveal and end. Flag any route that still needs coverage.
 - **Step 7, Checkpoint 1.** Watch every move in the actual shot camera at the planned aspect ratio and lens. Scan the center, corners and edges, including views revealed by moving past cover, through glass or in reflections. Step through fast turns, changes of height, cut boundaries and any skipped or uncertain intervals. Stills and free orbit alone cannot establish a pass. Measure every spark, cinder and mote against the lens along the whole path, including those merged into one mesh: a single one can fill the frame.
 - **Pass only with continuous scenery.** Fail exposed terrain or water edges, gaps to the sky, visible seams, abrupt far clipping, disappearing landmarks or distracting jumps in detail. A natural cliff, shoreline or story-driven disappearance must have a visible continuation or cause consistent with the map. In the existing world review, record each shot’s range, camera, most revealing frame and what continues beyond the action. Link the playback and marked view. If evidence is missing, leave the check open. Resolve failures before Step 8 and replay affected routes sharing that scenery.
-- **Steps 8–11.** Log newly exposed defects by shot, frame range and cause. Finish the whole cut and show Step 9 first. After feedback, group fixes into the existing Step 10 rounds in Three.js. Preserve world geometry, object placement and camera paths in the Blender finish. Recheck the full finished playback under [script and setting](prepreview-audit.md#step-11-contact-sheet-and-playback-gate) in Step 11.
+- **Steps 8–11.** Log newly exposed defects by shot, frame range and cause. Finish the whole cut and show Step 9 first. After feedback, group fixes into the existing Step 10 rounds in Three.js. Preserve world geometry, object placement and camera paths in the finish. Recheck the full finished playback under [script and setting](prepreview-audit.md#step-11-contact-sheet-and-playback-gate) in Step 11.
+
+## Change the light and the weather
+
+For a [new video](targets.md#which-videos) the light table of the story names about a dozen [kinds of light](targets.md#the-numbers). Let the light change with the story: at a cut, behind a door, in a new place, when a storm comes in. In a story that stays inside, lamps, a screen, a fire or an open door do the same. Once, and only if the story has a reason, show one place in four seasons within three seconds. In the long-take style a hard change of the whole look counts as a cut. That style allows 15 cuts, and the four seasons use three of them. Put most other changes on a change of place, or let them fade.
+
+Change at least three things, not only the colour: the sky, the ground, and something people wear or use. Build them in Steps 6–8 with [weather.mjs](../scripts/weather.mjs). Copy `landscape.mjs` beside it:
+
+```js
+import {weather, wetMaterial, snowCover, puddles, umbrella, snowman, seasonRun, lightLook} from './weather.mjs'
+const rain = weather(THREE, {look: 'rain', views: [{camera: shotCamera, faces: [[x, y, z]]}], floor: 0, seed: 11})
+scene.add(rain.group)                         // look: rain, storm or snow
+rain.sample(seconds)                          // before each picture, also while baking
+take.controls.push(...rain.controls)
+sand.material = wetMaterial(sand.material)    // darker and shinier
+rock.add(snowCover(THREE, rock))              // white on top, with a clean edge down the sides
+```
+
+- `views` holds copies of the shot camera along its path, each with the faces that stay clear. Give a larger radius, `[x, y, z, 1.2]`, for somebody under a roof or an umbrella.
+- `seasonRun({parts: {clear: [...], rain: [...], snow: [...], sunset: [...]}, start, each: .6})` switches the objects of each look. `start` and `each` are seconds from the first frame of the take. Every object needs its own name, so name two umbrellas of one kind yourself. Put its `events(first, last, fps)` into `events.json` and its `controls` into the take.
+- **In a Minecraft world** pass `cubes: true` and follow the real game: where it rains, snows or storms, and what changes there. The umbrella and this snowman are not Minecraft things.
+- `lightLook(THREE, scene, 'storm', {sun, fill})` shows sky, haze and sun in the authored WebGL view. The Step 9 player keeps its plain background, so show both.
+
+The skies follow in Step 11, last of all, because a copy doesn't get what is added to the first scene later:
+
+```python
+from build_sky import look_scene
+rainy, key = look_scene(scene, "rain", sun_heading=40)   # or storm, snow, golden with sun_elevation=5
+```
+
+It makes the same place and camera under another sky, with its own sun and haze. What the first scene's haze leaves out with `exempt` stays clear here too. In the render plan split the shot at each change and give the part `"scene": rainy.name` and `"shadow_key": key.name`. Keep imported suns directly in the scene's own collection, or the copy has two. Mark a [test frame](rendering-effects.md#mark-test-frames) for `rain` or `snow`, and one patch of ground before and after for `wet-ground`. Thicker or brighter streaks count for less, because the eye and the script look for thin ones.
 
 ## Long-take world rules
 
-Use these rules for the moving path in hybrid, long-take and ocean styles. Hybrid inserts keep the same world, staging and lighting. [Film style](film-camera.md) sets its own sizes and shots, and keeps only the haze, one light direction per story time and the reuse of sets.
+Use these rules for the default continuous path and for approved alternate hybrid and ocean styles. In [Minecraft exteriors](minecraft-lighting.md#outdoor-distance-and-sky), build overlapping terrain, trees and landmarks at least 60 blocks beyond every camera position. In a new video also show something people know beyond 85 blocks for over half of the film, and something beyond 510 blocks or the open sea for a third of it. Keep the distant skyline clear even at night. Hybrid inserts keep the same world, staging and lighting. [Film style](film-camera.md) sets its own sizes and shots, and keeps only the haze, one light direction per story time and the reuse of sets.
 
 Targets come from the World checklist of the study named in the [settings](story-and-voice.md#reference-channel-and-settings).
 - **One axis.** Run the world from home to the destination, each with a beacon of its own shape, and never show both. Reverse heading only looking straight down. Keep the light direction consistent at each story time. Place low daylight on the destination side when the story clock supports it. Follow the [scene’s light sources](blender.md#design-lighting-around-story-time) indoors and at night.
 - **Scale.** Keep main characters near 20% of frame height and extras at 1–5%, change scale inside takes, and put eye-level horizons 35–43% from the top.
-- **Haze.** Far land fades to the horizon sky; only the destination stays near-black.
+- **Haze.** Where the approved weather calls for haze, fade far land toward the horizon sky and keep the destination distinct. For a clear view, use [layered silhouettes and parallax](#judge-the-finished-shot).
 - **Life.** A rule-born prop is in frame 70% of seconds, life never leaves for over 4 s, and a vignette passes every 1.5 s.
-- **Reuse.** Revisit few sets, changing the light, side, or dressing each time.
+- **Reuse.** A new video goes to [at least eight places](story-and-voice.md#give-the-camera-enough-to-show). Build most of them small, for one camera, from sets we already have, and change the light, side or dressing whenever one returns. An older video revisits few sets.
 
 ## Verify sightlines and persistent scene contents
 
@@ -128,6 +236,8 @@ At the widest reveal, check that the ground and routes continue past the action 
 
 ## Build and reuse mapped sets
 
+**Clyde’s Family in Minecraft only.** For Grandpa’s woodland mansion map in Parts 3 and 5, copy `grandpa_house_map.glb` and `rolled.glb` from `Roblox Second Brain/raw/worlds/Kreelux/Grandpa House Map v2/`. Keep the sea and orange house on the curled cream parchment. This version supersedes Grandpa Minecraft Map v1. Use a different map for the ancient city in Parts 9–10.
+
 **Reuse past locations first.** Start with `Roblox Second Brain/wiki/concepts/Kreelux Location Library.md` and check older projects for approved sets the library has yet to capture. Reuse the existing place and its buildings, houses, interiors, streets, and landmarks whenever they fit the story. Append the approved location to a working copy. Keep its established layout and map position, and record episode-specific dressing or repairs as variants.
 
 **Lock setting and occupied-room continuity** per time/location block, as in [map and continuity verification](#verify-sightlines-and-persistent-scene-contents), carrying the exact world-map feature IDs and shot-local object names into the audit manifest. Build a new location only when the story needs a setting the existing ones cannot support.
@@ -146,11 +256,11 @@ For locations with trees use Three.js instancing, seeded placement and varied si
 
 - **Forests and green spaces.** Use trees with recognizable bark, branches, and foliage at distances where those details read. Vary tree age, spacing, and grass height with the habitat and maintenance. Place flowers, rocks, and leaf litter where they accumulate or grow, and put wildlife where it can feed, shelter, or cross.
 - **Cities and streets.** Follow [the town approach](#apply-the-same-approach-in-town), with signs, benches, curb markings, and planting where the street calls for them.
-- **Buildings and homes.** Furnish rooms for their everyday use. Add details such as coats by the door, family photos, books on shelves, dishes in a kitchen, or tools beside a workbench. Dress corners and adjoining spaces the camera can see so the room feels occupied even when the action centers on one prop.
+- **Buildings and homes.** Furnish rooms for their everyday use. Add details such as coats by the door, family photos, books on shelves, dishes in a kitchen, or tools beside a workbench. Dress corners and adjoining spaces the camera can see so the room feels occupied even when the action centers on one prop. In a [new video](targets.md#world-from-the-scene) a shelf that fills a quarter of the picture holds at least 60 things. `bookKit` in [shelf_kit.mjs](../scripts/shelf_kit.mjs) makes them: `const kit = bookKit(THREE, {seed: 4})`, then `kit.bookcase({name: 'Library', width: 1.3, height: 2.2})` and, for a single row, `kit.books({name: 'Desk', width: .6, height: .34, depth: .3})`. Copy `surface_fx.mjs` beside it. The number of boards follows the height, about one for every 42 cm. Use one kit for the whole film. Give a room with a window or a lamp its [dust](rendering-effects.md#surfaces-and-motion).
 - **Beaches and shorelines.** Use white sand by default, with a darker wet edge at the waterline. Scatter colorful starfish and varied seashells in small groups along the shore and around tide pools. Dress the coast with driftwood, rocks, dune grass, or other coastal plants where they fit. On an inhabited beach, add signs of use such as footprints, towels, boardwalk steps, or fishing gear.
 - **Underwater.** Match the scene to its depth and habitat. Use varied features such as rippled sand, rocks, seagrass, kelp, sponges, or coral where they belong. Stage fish or other sea life at different distances where appropriate and carry their movements into the animation plan. Use the water's color and visibility to give the scene depth.
 
-**Design the environment in Three.js.** Build sky, haze, reflective water, ice, submerged geometry, timed effects and crowd placements in the JS scene. Model the visible depth, materials and fixtures before review. Keep any required final ray tracing for the Blender finish.
+**Design the environment in Three.js.** Build sky, haze, reflective water, ice, submerged geometry, timed effects and crowd placements in the JS scene. Model the visible depth, materials and fixtures before review. Plan no ray tracing, because [Three.js draws the finished film](three-finish.md).
 
 **Native finish and older Blender builds.** Match the approved Three.js surfaces with the following renderer settings. Reuse imported geometry on new videos. For legacy native construction use `build_sky.sky` skies (day, golden, sunset, night, aurora) with `distance_haze`, and mirror-like water and ice with life beneath and `underwater_view` below. **Ray trace all water, from sea to puddle:** build it with `build_world.water_surface`, listing the bed, shore, posts, and hulls in `beneath`; give hand-built shapes `water_material`, or keep their own material and call `ray_trace_water` on it. Use `ripple` 0.2–0.5, and `depth` 1.5–2 for sea or harbor, 3 or more for clear shallows seen from above. End posts and rocks 0.3–0.5 m under the surface, keep submerged rocks away from a waterline camera, and make everything under water opaque. Reflections hold only what is in frame, so keep what should reflect in shot. Use `surface_effects` and sprite puffs for explicitly planned graphic cues. Match physical effects to the surrounding light and material. Fill crowds with `build_crowd`. Model the visible thickness, bevels, seams, and fixtures. Use realistic PBR materials unless the project specifies another look, with CC0 Poly Haven textures for stone, timber, and plaster: base color, roughness, and normal or bump maps as needed, scaled to the set and characters. Give each surface its real material response, including paper fibers, woven fabric, painted metal and glazing. For a rainy street, keep dry stones rough, lower roughness in wet patches to catch reflections, and give the joints visible depth. Use the [cinematic rendering guide](blender.md#cinematic-3d-rendering) so the foreground, middle distance, and background read as distinct layers in the test stills.
 

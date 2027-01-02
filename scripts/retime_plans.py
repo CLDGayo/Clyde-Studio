@@ -10,12 +10,14 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 from production_blueprints import PLAN_NAMES, RECEIPT_NAME, STORY_PLAN, _audio_duration, _sha256
+from targets import STORY, episode, is_new
 from validate_continuity import _frames, _rows
 
 # Numbers that would silently keep the old timing: frame 340, at 340, | 340 |, 1-352, 0:14, 12.40-13.10 s
 ROW = re.compile(r"^([ \t]*\|[ \t]*)([^|\n]+?)([ \t]*\|[ \t]*)([^|\n]+?)(?=[ \t]*\|)", re.MULTILINE)
 LEFTOVER = re.compile(r"\bframes? \d+|\b(?:at|from|to|until|by|and) \d{2,}\b|\|\s*\d{2,}\s*(?=\|)|\b\d+\s*[-–]\s*\d{2,}\b"
                       r"|\b\d+:[0-5]\d\b|\b\d+\.\d+\s*[-–]\s*\d+\.\d+\s*s\b")
+SECONDS = re.compile(r"\|\s*\d+\.\d+\s*(?=\|)")  # | 12.5 | in the tables of a new video
 
 
 def time_map(old, new, old_end, new_end):
@@ -110,12 +112,14 @@ def main():
         print(f"New take: {float(duration):.3f} s, {math.ceil(duration * args.fps)} frames.")
         if any("GONE" in row[-1] for row in report):
             raise ValueError("A shot lost all its time. Drop it or merge it in the plans first. Nothing was changed.")
-        ready = {}
+        home = episode(folder)   # a copy of the plans has no story table: there the old voice decides
+        ready, new_video = {}, is_new(folder if home and (home / STORY).is_file() else args.old_words)
         for step, name in [*PLAN_NAMES.items(), (0, STORY_PLAN)]:
             path = folder / name
             text = path.read_text(encoding="utf-8") if path.is_file() else ""
             handled = fill(text, step, dict.fromkeys(cells, "-"))
-            found = [str(n) for n, line in enumerate(handled.splitlines(), 1) if LEFTOVER.search(line)]
+            found = [str(n) for n, line in enumerate(handled.splitlines(), 1)
+                     if LEFTOVER.search(line) or new_video and SECONDS.search(line)]
             if found:
                 print(f"Old times left to check by hand in {name}, lines {', '.join(found)}")
             if step:

@@ -11,7 +11,7 @@ Use a fresh take directory for each revision. Keep earlier scenes, diagnostic re
 1. **Step 8.** On new videos verify the approved cues, IDs, model dimensions, contacts, scene state and camera routes against the saved [Three.js scene](three-animation.md#animate-the-whole-cut). Resolve technical mapping blockers. [Block the whole episode from contacts](animation-and-collisions.md#animate-in-three-passes), sample without rendering and finish every performance through the ending. Save editable JS, the complete take and the workprint manifest. Log defects for Step 10. For an existing plan with native Step 8 preflight, retain that check.
 2. **Step 9.** Show the [full rough cut](#first-human-review) before any picture or motion fixes. Preserve it unchanged. A failed quality check does not prevent this handoff.
 3. **Step 10.** After Checkpoint 2, [check and repair in Three.js only](three-animation.md#repair-in-threejs). Combine their feedback, original diagnostics, Step 8 findings and shot-camera playback over the whole take. Preserve failures, frame runs and incomplete coverage. [Reserve a whole-video round](#scoped-re-audits-and-the-repair-limit) before editing. [Repair only what a viewer can see](finish-line.md#sort-what-was-found) and log the rest. If no repair is needed, keep the reviewed take. Verify the completed cut in Three.js before transfer.
-4. **Step 11.** [Transfer the verified cut and apply the photorealistic finish](three-animation.md#transfer-and-finish-in-blender) and pass the [finish line](finish-line.md#step-11-prove-one-saved-file). For a defect return to Three.js under the same repair limit.
+4. **Step 11.** Do [the Three.js finish](three-finish.md#step-11-prove-the-movie). Only with a planned Blender finish, [transfer the verified cut and apply the photorealistic finish](three-animation.md#transfer-and-finish-in-blender) and pass the [finish line](finish-line.md#step-11-prove-one-saved-file). For a defect return to Three.js under the same repair limit.
 5. **Episodes animated in Blender** skip item 4. Run native `preexecution`, full [motion](#motion-audit) checks and diagnostic prepreview. Require passing picture and motion checks on the corrected revision. Render face probes and require a strict full-range `prepreview` in background Blender. This checks the saved scene, cameras, meshes, constraints, Actions, collection state and [render-graph picture](#render-graph-picture-checks). Run `render_checked_preview(manifest_file, output_dir)` on the passing revision. It validates all routes and writes `preview_frames/`. Assemble the complete guarded preview with approved audio and draft captions. Never submit diagnostic frames or a composite of different revisions as certified evidence. Watch the guarded preview at normal speed. Complete [shot and playback checks](#step-11-contact-sheet-and-playback-gate) including Checkpoint 3. Run `review` and require `require_pass(..., stage="review")` on the same saved revision before presenting the verified result, Step 12 or export. Further changes consume the remaining repair budget and require fresh matching reports. Check details such as faces, signs and ray-traced water at production settings. Keep the existing Step 12 and Step 13 gates.
 
 **Editorial review alongside the existing checks.** In Step 9 put the complete movie first. Invite timestamped feedback on when the premise clicked, where the next choice became predictable or confusing, and whether the ending landed. After the response, merge supported issues into the Step 10 batch. During Step 11 use the [retention scorecard](retention-scorecard.md) on the actual reviewed cut, including the planned long passages, three decisive cues, any unexplained gap and the ending. Recheck the script assumptions against the visible action. Cite the evidence in `qa/review_log.md`. Draft captions or an unfinished mix can leave audio unrated until delivery. A low score by itself never opens a repair round or changes a gate.
@@ -20,7 +20,7 @@ Use a fresh take directory for each revision. Keep earlier scenes, diagnostic re
 
 **Checkpoint 2 now covers the entire approved duration.** Verify the shot list against the plan and actual animated actions, including the ending. Use the approved FPS and inclusive range. For example, 2:30 at 24 fps is 3,600 frames. Keep the actual runtime of the locked take.
 
-**Three.js default.** [Capture all frames and assemble the narrated movie](three-animation.md#show-the-movie-first) with `three_review.mjs` and `python3 three_workprint.py`. Use ordinary Python without Blender. Use the exact camera routes and active Scene Blocks. Check the full movie opens and plays through the ending with synced audio. Show it before the interactive player. Reserve the guarded Blender animation render for Step 11. Use the same human response requirement below.
+**Three.js default.** [Capture all frames and assemble the narrated movie](three-animation.md#show-the-movie-first) with `three_review.mjs` and `python3 three_workprint.py`. Use ordinary Python without Blender. Use the exact camera routes and active Scene Blocks. Check the full movie opens and plays through the ending with synced audio. Show it before the interactive player. Leave the full-size pictures for Step 13. Use the same human response requirement below.
 
 **Existing Blender-only productions.** Use [rough_cut.py](../scripts/rough_cut.py) with Blender, FFmpeg, FFprobe and uv available.
 
@@ -57,12 +57,13 @@ blender -b shot-work.blend --python-exit-code 1 --python /path/to/kreelux/script
 
 - Shots come from `--shots` (a manifest or scaffold `shots` array) or from timeline markers bound to cameras. `--shot-ids` is a regex on shot IDs, and `--start`/`--end` clip the range. `--rigs` is a regex on armature names; it also scopes curve findings.
 - `--allow-snap START-END`, repeatable, exempts a crash-in, snap or dead stop named in the approved plan from `CAMERA_JERK` and the lens speed limit.
-- `--allow-hold START-END`, repeatable, exempts a planned freeze from `DEAD_HOLD` and `RIG_FROZEN`.
+- `--allow-hold START-END`, repeatable, exempts a planned freeze from `DEAD_HOLD`, `RIG_FROZEN`, `STOPPED_PICTURE` and `LONG_POSE`.
+- `--hero REGEX` says whose moving time is reported, in capitals or not. Without it that is the person who is on screen longest. If the audit prints that nobody has that name, correct it and run again.
 - `--allow-glide START-END[:RIG_REGEX]`, repeatable, exempts a story glide (skating, ice, riding) from `FOOT_SLIDE` for matching rigs, or all rigs without a regex. `FOOT_FLOAT` and `FOOT_SINK` still apply. Pass only glides and freezes the approved shot plan names.
 - `--step N` is for quick looks; scope by shot and rig for speed.
 - It writes the report, prints `MOTION_AUDIT <status> <summary>`, and exits 1 when `status` is `fail`. Import `audit_motion(scene=…, shots=…, rigs=…, thresholds=…, shot_ids=…, allow_holds=[(s, e)], allow_glides=[(s, e, regex_or_None)])` for the same check in a live session.
 
-The report (`tool: "kreelux.motion_audit"`, `version: 1`) has `blend`, `blend_sha256`, `scene`, `fps`, `range`, `step`, `thresholds`, `shots`, `findings`, `summary {fail, warn, by_code}`, `status`, and `allowed {holds, glides}`, the windows used. Each finding has `code`, `severity`, `frame`, `shot`, `object`, `bone`, `value`, `limit`, `unit`, `on_screen`, and `detail`. The top-level scene is the first shot's, so write one report per scene.
+The report (`tool: "kreelux.motion_audit"`, `version: 1`) has `blend`, `blend_sha256`, `scene`, `fps`, `range`, `step`, `thresholds`, `shots`, `findings`, `summary {fail, warn, by_code}`, `status`, `allowed {holds, glides}`, the windows used, and for a [new video](targets.md#which-videos) `hero`, the share of the time on screen in which the hero moves. Each finding has `code`, `severity`, `frame`, `shot`, `object`, `bone`, `value`, `limit`, `unit`, `on_screen`, and `detail`. The top-level scene is the first shot's, so write one report per scene.
 
 A finding is on screen when the object renders on that frame and projects into the frame with a 5% margin. A rig renders while a mesh it owns renders, whatever its armature's `hide_render`; one owning no mesh in a render collection goes by its own. Off-screen findings drop to `warn`.
 
@@ -80,8 +81,11 @@ A finding is on screen when the object renders on that frame and projects into t
 | `CAMERA_STEP` | CONSTANT camera transform, constraint, or lens keys, or a lens rate over 60 mm/s. |
 | `CAMERA_JERK` | Camera acceleration over 6 m/s² or 900 deg/s². |
 | `CAMERA_JITTER` | Three or more acceleration samples over 2 m/s² or 50 deg/s² alternating in sign. |
-| `STATIC_CAMERA` | Warn: the camera moves in less than 80% of a shot's frames. The continuous Short profile wants 95%. A planned locked [hybrid insert](hybrid-camera.md) or [film shot](film-camera.md#still-or-moving) can trigger this warning. Check the acting and keep dead-hold checks active. |
+| `STATIC_CAMERA` | Warn: the camera moves in less than 80% of a shot's frames. The continuous Short profile wants 95%. A planned locked [hybrid insert](hybrid-camera.md) or [film shot](film-camera.md#still-or-moving) can trigger this warning. Check the acting and keep dead-hold checks active. A [new video](targets.md#film-and-sound) wants the camera to move 85% of the whole time, and a still shot needs its reason in plan 08. |
 | `DEAD_HOLD` | The camera and every on-screen rig and prop are exactly still: warn at 0.4 s, fail at 1.0 s. Keyed face swaps count as motion. |
+| `STOPPED_PICTURE` | New videos: the same for over 0.5 s, a fail. It takes the place of `DEAD_HOLD` there. With a written reason it is only a `DEAD_HOLD` warning. In a film over 240 s it is a warning too, and `DEAD_HOLD` still fails from 1 s on. A part that turns or changes its shape counts as motion. Rain, water and cloth without keys of their own don't, so look at the clip. |
+| `LONG_POSE` | New videos: a person on screen keeps one pose for over 2.5 s. Warn. |
+| `HERO_STILL` | New videos: the hero moves in less than 60% of the time on screen. Warn, once for the whole cut. |
 | `RIG_FROZEN` | A rig's body is exactly still, even under a moving camera: warn at 0.4 s, fail at 1.0 s, at the run's first frame. Face swaps do not count; `DEAD_HOLD` runs are not repeated. Add `apply_idle`, then redo that span's IK matches. |
 | `CUT_LEAK` | In an active Action (not NLA), a location or rotation key on cut C follows a non-CONSTANT key before C − 1, so the outgoing tail drifts. Reported at C − 1; fails on screen over 5 mm or 1°. Steady waypoints and cameras not cut to are skipped. Fix: a CONSTANT hold key on C − 1. |
 
@@ -258,7 +262,8 @@ for fixture in tests/test_*.py; do
   case "$fixture" in
     tests/test_production_blueprints.py|tests/test_retime_plans.py|tests/test_captions.py|\
     tests/test_measure_short.py|tests/test_master_audio.py|tests/test_scene_music.py|\
-    tests/test_frame_faults.py|tests/test_caption_faces.py|tests/test_join_chapters.py) continue ;;
+    tests/test_frame_faults.py|tests/test_caption_faces.py|tests/test_join_chapters.py|\
+    tests/test_targets.py|tests/test_plan_counts.py|tests/test_frame_checks.py|tests/test_world_scan.py) continue ;;
   esac
   "$BLENDER" -t 2 -b --factory-startup --python-exit-code 1 --python "$fixture" || exit 1
 done
@@ -269,8 +274,12 @@ uv run --with numpy python tests/test_scene_music.py
 uv run --no-project --with numpy --with pillow python tests/test_frame_faults.py
 uv run --no-project --with numpy --with pillow python tests/test_caption_faces.py
 uv run --with numpy python tests/test_join_chapters.py
+uv run --no-project --with numpy --with pillow --with opencv-python-headless python tests/test_frame_checks.py
+uv run --no-project --with numpy python tests/test_world_scan.py
 python3 tests/test_production_blueprints.py
 python3 tests/test_retime_plans.py
+python3 tests/test_targets.py
+python3 tests/test_plan_counts.py
 ```
 
 `test_verified_actions.py`, `test_motion_helpers.py`, `test_motion_controls.py`, and `test_render_format.py` take an optional `-- --rig PATH` to the stock Blocky rig and otherwise extract it from the starter-rigs archive in `~/Downloads/Content`. `test_motion_controls.py` runs the audit, library, and IK helpers together. The other fixtures build tiny scenes.

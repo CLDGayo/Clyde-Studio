@@ -56,13 +56,15 @@ def rules(film: Path) -> tuple[dict[str, str], dict[str, str]]:
     return zips, leave
 
 
-def every(folder: Path):
-    """Everything in a folder except the folders that hold something. A folder that cannot be read stops the run."""
+def every(folder: Path, *, skip_dirs: tuple[Path, ...] = ()):
+    """Yield files, links and empty directories. Prune only explicitly excluded directory roots."""
     def stop(error: OSError) -> None:
         raise SystemExit(f"Cannot read {error.filename}")
 
     for root, dirs, files in os.walk(folder, onerror=stop):
         here = Path(root)
+        if skip_dirs:
+            dirs[:] = [name for name in dirs if here / name not in skip_dirs]
         yield from (path for path in (here / name for name in sorted(dirs + files)) if path.is_symlink() or not path.is_dir())
         if not dirs and not files:
             yield here
@@ -112,8 +114,10 @@ def chosen(out: dict[str, dict]) -> dict[str, dict]:
 
 
 def sources(film: Path, keep: dict[str, tuple[int, int]]) -> list[tuple[str, Path]]:
-    """Path in the archive and source of every file, with a copy of this skill."""
-    skill = [p for p in every(SKILL) if p.is_file() and not ALWAYS_OUT.keys() & set(p.parts)]
+    """Exclude reusable master libraries only from the shared skill snapshot."""
+    libraries = (SKILL / "assets/actions-and-stuff", SKILL / "assets/actions-motion", SKILL / "assets/minecraft-sounds")
+    skill = [p for p in every(SKILL, skip_dirs=libraries) if p.is_file()
+             and not ALWAYS_OUT.keys() & set(p.parts)]
     return [(f"{film.name}/{rel}", film / rel) for rel in keep] + [(f"{SHARED}/{p.relative_to(SKILL).as_posix()}", p) for p in skill]
 
 

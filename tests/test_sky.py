@@ -18,8 +18,9 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_modular_set import configure_glare, material  # noqa: E402
-from build_sky import AURORA_BANDS, AURORA_RAY, PRESETS, distance_haze, sky  # noqa: E402
+from build_sky import AURORA_BANDS, AURORA_RAY, PRESETS, distance_haze, look_scene, sky  # noqa: E402
 from fast_eevee_scene import TRIANGLE_BUDGET, configure_scene, visible_triangles  # noqa: E402
+from targets import judge  # noqa: E402
 
 # Reference value (draft world analysis) and the (low, high) band this test accepts.
 REF = {
@@ -186,6 +187,35 @@ def ray_share(part):
     return float(np.mean(runs)) / part.shape[0]
 
 
+def check_fill(root):
+    """Less light from the sky darkens the shade to the target of new videos and leaves the sky itself as it was."""
+    def shade(preset, fill):
+        """How much more light the ground beside the block's shadow gets, seen from eye height with the sun ahead."""
+        scene, camera = snow_field()
+        scene.objects["Block"].location = (0, 0, 0)
+        scene.objects["Field"].data.materials[0] = material("Sand", (.42, .32, .2))
+        key = sky(scene, preset, fill=fill)
+        configure_scene(scene, look="photoreal", samples=8, shadow_key=key.name, fps=60, resolution=RES)
+        camera.data.shift_y, camera.location = 0, (.6, -11, 1.7)
+        face(camera, 0, -4)
+        a = shoot(scene, root / f"fill-{preset}-{fill}.png")
+        lit, dark = (patch(a, scene, camera, point, 2) for point in ((1.9, -3.2, 0), (0, -2.6, 0)))
+        lit, dark = (luma(np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)).mean() for c in (lit, dark))
+        return float(lit / dark), a[:RES[1] // 5]
+
+    for preset in ("day", "sunset"):
+        (pale, above), (deep, same) = shade(preset, 1), shade(preset, .5)
+        print(f"{preset}: sunny ground gets {pale:.1f} times the light of the shade, with half the sky's light {deep:.1f} times")
+        assert judge("shade", pale)["status"] != "pass" and judge("shade", deep)["status"] == "pass", (preset, pale, deep)
+        assert np.abs(above - same).max() < .01, preset
+    for wrong in (0, 1.2, True, "half"):
+        try:
+            sky(bpy.context.scene, "day", fill=wrong)
+        except ValueError:
+            continue
+        raise AssertionError(f"fill={wrong!r} was taken")
+
+
 def check_aurora(root):
     scene, camera = snow_field()
     key = sky(scene, "aurora", sun_heading=HEADING)
@@ -229,7 +259,7 @@ def check_aurora(root):
     assert np.abs(first[ground] - bare[ground]).max() < 2 / 255, "curtains tinted the ground"
     assert all(not o.visible_shadow for o in bands)
     triangles = visible_triangles(scene, bpy.context.view_layer, shadow_key=key.name)
-    assert triangles < 20000, triangles  # three ribbons of 576 triangles; the frame budget is 1.5 M
+    assert triangles < 20000, triangles  # three ribbons of 576 triangles; the frame budget is 4.5 M
     return moved
 
 
@@ -443,6 +473,10 @@ def check_exempt(root):
         lows[name] = float(np.percentile(luma(patch(a, scene, camera, scene.objects[name].location + Vector((0, -2.01, 1.5)), 2)), 5))
     print("exempt p5", lows)
     assert lows["Destination"] <= REF["exempt_p5"] and lows["Plain"] > .3, lows
+    for preset in ("rain", "sunset"):  # rain brings its own haze, sunset keeps this one
+        tree = look_scene(scene, preset)[0].compositing_node_group
+        kept = [n.matte_id for n in tree.nodes if n.type == "CRYPTOMATTE_V2"]
+        assert kept == ["Destination"], f"{preset}: the kept-clear destination fades, {kept}"
     for bad in (dict(exempt=["Nothing"]), dict(strength=2), dict(start=9, end=5), dict(preset="fog"), dict(color=(1, 1))):
         try:
             distance_haze(scene, **{"start": 10, "end": 150, **bad})
@@ -546,16 +580,50 @@ def check_looks(root):
             assert a.shape[:2] == (1440, 1080) and (a.max(-1) >= .99).mean() < REF["clip"]
 
 
+def check_looks_of_one_place(root):
+    """Four looks share one place and camera, each with its own sky, sun and haze; the first scene keeps its own."""
+    scene, camera = snow_field()
+    scene.objects["Field"].data.materials[0] = material("Sand", (.45, .34, .2))
+    face(camera, HEADING + 180)
+    base = sky(scene, "day", sun_heading=HEADING)
+    distance_haze(scene, start=60, end=900, strength=.3)
+    looks = {preset: look_scene(scene, preset, sun_heading=HEADING) for preset in ("rain", "storm", "snow", "sunset", "rain")}
+    looks["day"] = scene, base
+    assert len(bpy.data.scenes) == len(bpy.data.worlds) == 5, [w.name for w in bpy.data.worlds]
+    stats = {}
+    for preset, (place, key) in looks.items():
+        bpy.context.window.scene = place
+        assert place.camera == camera and place.objects["Field"] == scene.objects["Field"]
+        assert [o for o in place.objects if o.type == "LIGHT"] == [key], preset
+        layers = [n for n in place.compositing_node_group.nodes if n.type == "R_LAYERS"]
+        assert [n.scene for n in layers] == [place], preset
+        configure_scene(place, look="fast", samples=4, shadow_key=key.name, fps=60, resolution=RES)
+        a = shoot(place, root / f"look-{preset}.png")
+        stats[preset] = sky_stats(a) | dict(ground=float(luma(a[-60:]).mean()))
+        assert stats[preset]["clip"] < REF["clip"], (preset, stats[preset])
+    print("looks of one place:", {k: {n: round(v, 2) for n, v in s.items()} for k, s in stats.items()})
+    lumas = [stats[p]["sky_luma"] for p in ("storm", "rain", "snow")]
+    assert lumas[0] + .06 < lumas[1] < lumas[2] - .15, lumas
+    assert all(stats[p]["sat"] < .35 for p in ("storm", "rain", "snow")) and stats["day"]["sat"] > .35, stats
+    assert stats["rain"]["ground"] < stats["day"]["ground"] - .1, stats
+    # A new sky in the first scene leaves the looks alone.
+    sky(scene, "golden")
+    assert all(place.world and [o for o in place.objects if o.type == "LIGHT"] == [key]
+               for preset, (place, key) in looks.items() if preset != "day")
+
+
 def main():
     with TemporaryDirectory() as folder:
         root = Path(folder)
         check_presets(root)
         check_shadows(root)
+        check_fill(root)
         check_aurora(root)
         check_mirror(root)
         stars(root)
         check_light(root)
         check_replace(root)
+        check_looks_of_one_place(root)
         check_haze(root)
         check_fringe(root)
         check_aurora_haze(root)

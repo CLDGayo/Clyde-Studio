@@ -30,13 +30,14 @@ In Step 2 start the [page the user will read](#5-show-it-once) with one part per
 **Can we film it?** Before the storytelling audit, name each scene's place, who is there, its hardest action, what already exists and what must be built. Then fix the scene on paper if:
 
 - something the viewer must notice has no shot, or two things need noticing at once;
+- in a [new video](targets.md#which-videos), a line names something that is not in the picture (`Seen` 1 or 0 in the [cue list](story-and-voice.md#prepare-the-script-for-review));
 - an action takes longer than its words and has no silence planned for it;
 - people don't fit, can't reach or can't see what they react to;
-- a place, crowd or creature is built for one short moment that an existing one could carry.
+- a crowd, a creature or a large set is built for one short moment that an existing one could carry. A place we see for two seconds can be a small set for one camera.
 
 A story that [follows a source](story-and-voice.md#follow-what-the-user-gives-you) keeps its events, places and creatures. Solve the problem with staging, or ask.
 
-Write each planned silence into its scene with what the picture does during it. Run the [audit](story-and-voice.md#sensblox-storytelling-audit) and the [first 45 seconds check](first-45-seconds.md#check-it) on this draft.
+Write each planned silence into its scene with what the picture does during it. [Count the story](targets.md#when-to-count) and fix each miss or write its reason. Run the [audit](story-and-voice.md#sensblox-storytelling-audit) and the [first 45 seconds check](first-45-seconds.md#check-it) on this draft.
 
 ## 3. Record the draft voice
 
@@ -57,7 +58,9 @@ python3 "$HOME/.codex/skills/kreelux/scripts/retime_plans.py" --plans-dir 03_pla
   --new-words 03_audio/take-02-words.json --new-audio "03_audio/take-02.wav" --fps 24
 ```
 
-It finds the same words in the new take and prints every shot's old and new frames. `shorter` and `longer` mark a shot that lost or gained at least a fifth of its time, and `words changed` one with new lines. Look at each: does its action still fit? It also lists lines that still hold old times. Add `--write` to update the Frames columns and the take's file names. Then fix the listed lines, the length in the Locked inputs tables, the scene times and the times in `03_audio/music.json` ([check it again](scene-music.md)), and [validate again](production-blueprints.md#validate-plans-and-record-approval).
+It finds the same words in the new take and prints every shot's old and new frames. `shorter` and `longer` mark a shot that lost or gained at least a fifth of its time, and `words changed` one with new lines. Look at each: does its action still fit? It also lists lines that still hold old times. Add `--write` to update the Frames columns and the take's file names. Then fix the listed lines, the length in the Locked inputs tables, the scene times and the times in `03_audio/music.json` ([check it again](scene-music.md)). In a new video also correct the times in `03_audio/room.json` and, when words changed, the word numbers in the [cue list](targets.md#tables-to-fill-in). Then [validate again](production-blueprints.md#validate-plans-and-record-approval).
+
+- **Count the plans.** Fill in the [tables of a new video](targets.md#tables-to-fill-in) while writing the plans. `validate_continuity.py` counts them with the rest and stops at a miss that has no reason.
 
 ## 5. Show it once
 
@@ -81,8 +84,9 @@ Save `03_plans/Whole story plan.md` for the user, not for a machine: plain words
 ## Good to know
 
 - **To build:** [new people, places and things. Everything else is reused]
-- **Songs:** [each song and runner-up, why, file, source, size]
+- **Songs:** [each song and runner-up, why, file, source, size. In one line, the recorded sound of each place]
 - **Not from your source:** [everything added, or “nothing”. Leave out for an original story]
+- **Not reached:** [each target we miss and why, in plain words, or “nothing”]
 - **Risks:** [what may not work, and what we'd do instead]
 ```
 

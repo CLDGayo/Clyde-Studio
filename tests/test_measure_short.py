@@ -14,7 +14,8 @@ import numpy as np
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from measure_short import PROFILES, camera_moving, detect_cuts, grade, measure, narration_metrics  # noqa: E402
+from measure_short import PROFILES, camera_moving, detect_cuts, grade, measure, narration_metrics, new_rules, planned, \
+    stop_metrics  # noqa: E402
 
 # Detector: a hard jump and a soft local peak; anything inside the opening 0.15 s is the first frame.
 frames = [[i, i / 30, 0.01] for i in range(120)]
@@ -66,12 +67,12 @@ with TemporaryDirectory() as tmp:
     assert abs(m["lufs_i"] + 20) <= 0.5 and abs(m["true_peak_dbtp"] + 20) <= 0.5 and m["lra"] == 0, m
     assert m["caption_coverage"] == 0.98 and m["cuts_per_min"] == 24.0 and m["duration_s"] == 5.0
     status = {c["id"]: c["status"] for c in r["checks"]}
-    assert status["cuts"] == "pass" and status["median_shot"] == "fail" and status["camera_moving"] == "fail"
+    assert status["cuts"] == "pass" and status["median_shot"] == "fail" and status["camera_moving"] == "warn"
     assert status["loudness_i"] == "fail" and status["true_peak"] == "pass" and status["pops"] == "warn"
     assert status["audio"] == "pass" and r["status"] == "fail" and measure(video, profile="none")["checks"] == []
     fast = {c["id"]: c["status"] for c in measure(video, captions=side, profile="fast-cut")["checks"]}
     assert fast == {"runtime": "warn", "aspect": "warn", "mean_shot": "warn", "colour_label": "warn", "audio": "pass", "loudness_i": "fail",
-                    "loudness_lra": "pass", "true_peak": "pass", "captions": "pass"}, fast
+                    "loudness_lra": "pass", "true_peak": "pass", "captions": "pass", "words": "warn"}, fast
     ocean = {c["id"]: c["status"] for c in measure(video, words=words, captions=side, profile="ocean")["checks"]}
     assert m["first_shot_s"] == 2.0 and ocean["hook_take"] == "warn" and ocean["long_takes"] == "pass", ocean
     assert ocean["cuts"] == "fail" and ocean["median_shot"] == "pass" and ocean["cuts_on_sentence"] == "warn", ocean
@@ -86,9 +87,13 @@ with TemporaryDirectory() as tmp:
     assert g("continuous", "cuts", 16) == g("continuous", "median_shot", 5.9) == "fail"
     assert g("continuous", "camera_moving", 0.95) == "pass"
     assert g("continuous", "camera_moving", 0.949) == "fail"
+    assert g("continuous", "long_takes", 3) == g("continuous", "cuts_on_sentence", 0.69) == "warn"
+    assert g("continuous", "long_takes", 4) == g("continuous", "cuts_on_sentence", 0.70) == "pass"
     assert g("continuous", "wpm", 149) == g("continuous", "longest_pause", 2.3) == "pass"
     assert g("long", "camera_moving", 0.70) == "pass"
     assert g("long", "camera_moving", 0.69) == "warn"
+    assert g("long", "cuts_per_min", 6) == g("long", "cuts_per_min", 14) == "pass"
+    assert g("long", "cuts_per_min", 5) == g("long", "cuts_per_min", 15) == "warn"
     assert g("film", "camera_moving", 0.4) == g("long-film", "camera_moving", 0.4) == "pass"
     # Hybrid edits leave the base shot for reaction inserts. Optical flow cannot count authored inserts.
     for profile, base in (("hybrid", "continuous"), ("long-hybrid", "long")):
@@ -135,16 +140,18 @@ with TemporaryDirectory() as tmp:
     out = tmp / "report.json"
     cli = subprocess.run([sys.executable, str(SCRIPTS / "measure_short.py"), str(video), "--out", str(out)],
                          capture_output=True)
-    assert cli.returncode == 1 and json.loads(out.read_text())["tool"] == "kreelux.measure_short"
-    assert json.loads(out.read_text())["profile"] == "hybrid"
-    only = measure(words=words)
-    assert only["profile"] == "hybrid"
+    report = json.loads(out.read_text())
+    assert cli.returncode == 1 and report["tool"] == "kreelux.measure_short"
+    assert report["profile"] == "continuous"
+    assert {"cuts", "median_shot", "long_takes", "camera_moving"} <= {c["id"] for c in report["checks"]}
+    only = measure(words=words, rules="old")
+    assert only["profile"] == "continuous"
     assert {c["id"] for c in only["checks"]} == {"wpm", "pauses", "longest_pause"} and "fps" not in only["metrics"]
     # 198 wpm (21 words in 6.35 s) with a 1.42 s signature gap: ocean passes, the reference profile fails both.
     fast_words = tmp / "fast-words.json"
     fast_words.write_text(json.dumps([{"word": "w", "start": i * 0.24, "end": i * 0.24 + 0.19} for i in range(20)]
                                      + [{"word": "w.", "start": 6.17, "end": 6.35}]))
-    voice = {p: {c["id"]: c["status"] for c in measure(words=fast_words, profile=p)["checks"]}
+    voice = {p: {c["id"]: c["status"] for c in measure(words=fast_words, profile=p, rules="old")["checks"]}
              for p in ("ocean", "reference")}
     assert voice["ocean"] == {"wpm": "pass", "pauses": "pass", "longest_pause": "pass"}, voice
     assert voice["reference"]["wpm"] == "fail" and voice["reference"]["longest_pause"] == "fail", voice
@@ -157,4 +164,195 @@ def film_voice(**m):
 assert set(film_voice(wpm=149.0, pauses=54, longest_pause=2.329).values()) == {"pass"}
 assert film_voice(wpm=140) == {"wpm": "fail"}
 assert film_voice(wpm=205, pauses=70, longest_pause=3.1) == {"wpm": "fail", "pauses": "warn", "longest_pause": "fail"}
+
+# New videos. Steps are (from frame, to frame, camera moves, share of the picture that moves by itself), 24 fps, 10 s.
+def steps(*still, own=0.0):
+    return [(f, f + 4, not any(a <= f / 24 < b for a, b in still), own) for f in range(0, 240, 4)]
+
+
+talk = [{"word": "Sea", "start": 0.0, "end": 4.0}, {"word": "rose.", "start": 6.0, "end": 9.0}]
+s = stop_metrics(steps((3, 5), (9.5, 10)), [], 24, 10, talk)
+assert s == {"camera_moves_share": 0.75, "stopped_share": 0.25, "longest_stop_s": 2.0, "end_stopped_s": 0.5,
+             "all_still_s": 1.5}, s   # 4-5 s and the half second after the last word are silent too
+assert stop_metrics(steps((3, 5), own=0.03), [], 24, 10, talk)["stopped_share"] == 0   # someone acts in a still picture
+assert stop_metrics(steps((3, 5), own=0.029), [], 24, 10)["stopped_share"] == 0.2
+s = stop_metrics(steps((3, 5)), [96], 24, 10)   # a cut at 4 s: the steps on both sides of it say nothing
+assert s["longest_stop_s"] == 0.833 and s["camera_moves_share"] == round(48 / 58, 4) and "all_still_s" not in s, s
+s = stop_metrics(steps((3, 5), (9.5, 10)), [], 24, 10, talk, (3.0, 5.0))   # the one hold that plan 08 names
+assert s["stopped_share"] == 0.05 and s["longest_stop_s"] == s["all_still_s"] == 0.5, s
+# One frame of an earlier stop that reaches into the last second is only the edge of a step.
+assert stop_metrics([(f, f + 4, f != 96, 0.0) for f in range(0, 120, 4)], [], 24, 5.125)["end_stopped_s"] == 0
+assert stop_metrics([(f, f + 4, f != 96, 0.0) for f in range(0, 120, 4)], [], 24, 5)["end_stopped_s"] == 0.167
+
+
+def new(profile, cid, value):
+    return next(grade(value, *r[2:]) for r in new_rules(profile) if r[0] == cid)
+
+
+assert [new("film", "cuts_per_min", v) for v in (13, 14, 36, 41)] == ["warn", "pass", "pass", "fail"]
+assert [new("film", "median_shot", v) for v in (1.0, 1.4, 3.2, 4.1)] == ["fail", "pass", "pass", "fail"]
+for profile in ("film", "continuous", "hybrid"):
+    assert [new(profile, "wpm", v) for v in (215, 216)] == ["pass", "fail"]
+    assert [new(profile, "loudness_i", v) for v in (-12.6, -12.5, -11, -10, -9.5, -9.4)] == [
+        "fail", "warn", "pass", "pass", "warn", "fail"]
+assert "camera_moving" not in {r[0] for r in new_rules("film")} and new_rules("none") == [] == PROFILES["none"]
+assert new_rules("long") == PROFILES["long"] and new_rules("ocean") != PROFILES["ocean"]
+for profile in ("reference", "continuous", "hybrid", "ocean", "film"):   # the hold of plan 08 repeats its frames
+    assert [new(profile, "unique_frames", v) for v in (0.99, 0.9893, 0.95)] == ["pass", "warn", "fail"], profile
+for profile in ("reference", "continuous", "ocean"):   # camera-moves decides, and takes a reason
+    assert new(profile, "camera_moving", 0.94) == "warn", profile
+
+
+def read(gaps):
+    """Words of 0.2 s with these silences between them, as the words file has them."""
+    rows, t = [], 0.0
+    for gap in (*gaps, 0):
+        rows.append({"word": "w.", "start": round(t, 3), "end": round(t + 0.2, 3)})
+        t += 0.2 + gap
+    return rows
+
+
+with TemporaryDirectory() as tmp:
+    tmp = Path(tmp).resolve()
+    words = tmp / "words.json"
+
+    def voice_checks(gaps, **options):
+        words.write_text(json.dumps(read(gaps)))
+        return {c["id"]: c["status"] for c in measure(words=words, **options)["checks"]
+                if c["id"] in ("pauses", "pause-seconds", "long-pauses")}
+
+    three = ["pauses", "pause-seconds", "long-pauses"]
+    assert voice_checks([0.5] * 23) == dict.fromkeys(three, "pass")   # outside an episode a file counts as new
+    assert voice_checks([0.5] * 24) == {**dict.fromkeys(three, "pass"), "pauses": "fail"}
+    assert voice_checks([0.9] * 15 + [0.5]) == dict.fromkeys(three, "pass")
+    assert voice_checks([0.9] * 16) == {**dict.fromkeys(three, "pass"), "pause-seconds": "fail"}
+    assert voice_checks([1.1] * 2) == dict.fromkeys(three, "pass")
+    assert voice_checks([1.1] * 3) == {**dict.fromkeys(three, "pass"), "long-pauses": "fail"}
+    assert voice_checks([0.5] * 24, rules="old") == {"pauses": "pass"}
+    for profile in ("reference", "ocean"):   # these keep their own 15 pauses, which is stricter
+        assert [r[0] for r in new_rules(profile)].count("pauses") == 1
+        assert voice_checks([0.5] * 15, profile=profile) == dict.fromkeys(three, "pass")
+        assert voice_checks([0.5] * 16, profile=profile) == {**dict.fromkeys(three, "pass"), "pauses": "fail"}
+    assert voice_checks([0.5] * 24, profile="fast-cut") == voice_checks([0.5] * 24, profile="long") == {}
+    assert voice_checks([0.5] * 24 + [250])["pauses"] == "warn"   # over 240 s it is only a note
+    words.write_text("[]")
+    try:
+        measure(words=words)
+        raise AssertionError("An empty words file must be refused")
+    except ValueError as error:
+        assert "no rows" in str(error)
+    assert measure(words=words, rules="old")["checks"] == []
+
+    # The picture pans over a texture, 24 fps. It stands still from 2 to 4 s and in the last second.
+    texture = cv2.GaussianBlur(np.random.default_rng(5).integers(0, 255, (480, 900, 3), np.uint8), (0, 0), 3)
+
+    def film(path, *still):
+        enc = subprocess.Popen(["ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s",
+                                "270x480", "-r", "24", "-i", "-", "-c:v", "libx264", "-crf", "16", "-pix_fmt",
+                                "yuv420p", str(path)], stdin=subprocess.PIPE)
+        x = 0
+        for f in range(192):
+            x += 0 if any(a <= f / 24 < b for a, b in still) else 3
+            enc.stdin.write(texture[:, x:x + 270].tobytes())
+        enc.stdin.close()
+        assert enc.wait() == 0
+        return path
+
+    def checks(video, **options):
+        report = measure(video, words=words, profile="film", **options)
+        return report, {c["id"]: c for c in report["checks"]}
+
+    words.write_text(json.dumps([{"word": "Go", "start": 0.0, "end": 2.5}, {"word": "on.", "start": 3.7, "end": 7.0}]))
+    picture = ["camera-moves", "stopped", "longest-stop", "all-still", "end-moves", "ending"]
+    moves, stops = film(tmp / "moves.mp4"), film(tmp / "stops.mp4", (2, 4), (7, 8))
+    report, good = checks(moves)
+    assert report["rules"] == "new" and [good[c]["status"] for c in picture] == ["pass"] * 6, good
+    report, bad = checks(stops)
+    m = report["metrics"]
+    assert abs(m["longest_stop_s"] - 2) < 0.2 and abs(m["stopped_share"] - 3 / 8) < 0.05 and m["end_stopped_s"] > 0.8, m
+    assert abs(m["all_still_s"] - 2.2) < 0.25 and m["after_last_word_s"] == 1.0 and m["pause_seconds"] == 1.2, m
+    assert [bad[c]["status"] for c in picture] == ["fail"] * 5 + ["pass"] and bad["stopped"]["value"] > 30, bad
+    assert "references/targets.md" in bad["stopped"]["help"] and "| stopped |" in bad["stopped"]["help"]
+    assert bad["stopped"]["target"] == [None, 2] and "help" not in good["stopped"]
+    report, held = checks(stops, hold=(2.0, 4.0))
+    assert report["hold"] == [2.0, 4.0] and report["metrics"]["longest_stop_s"] <= 1
+    assert held["end-moves"]["status"] == "fail"
+    late = json.loads(words.read_text())
+    for end, status in ((6.9, "pass"), (6.8, "warn"), (5.8, "warn"), (5.7, "fail")):
+        words.write_text(json.dumps([late[0], dict(late[1], end=end)]))
+        assert checks(moves)[1]["ending"]["status"] == status, end
+    words.write_text(json.dumps([late[0], dict(late[1], end=10)]))   # the film stops before the voice does
+    for rules, profile in (("new", "film"), ("new", "long"), ("old", "film"), ("old", "long"), ("old", "none")):
+        ending = [c for c in measure(moves, words=words, profile=profile, rules=rules)["checks"] if c["id"] == "ending"]
+        assert [c["status"] for c in ending] == ["fail"] and "past the end" in ending[0]["help"], (rules, profile, ending)
+    words.write_text(json.dumps(late))
+    for wrong in ((48, 120), (-1, 2), (float("nan"), float("nan"))):   # frames, before the film, no number
+        try:
+            measure(moves, hold=wrong)
+            raise AssertionError(f"The hold {wrong} must be refused")
+        except ValueError as error:
+            assert "seconds" in str(error), error
+    unread = {c["id"]: c for c in measure(moves, profile="film", preview=True)["checks"]}
+    assert unread["words"]["status"] == "warn" and "ending" in unread["words"]["help"], unread
+    assert "wpm" not in unread["words"]["help"] and "words" not in good
+    assert "words" not in {c["id"] for c in measure(moves, profile="film", rules="old")["checks"]}
+    long = {c["id"]: c["status"] for c in measure(stops, words=words, profile="long")["checks"]}
+    assert long["stopped"] == long["end-moves"] == "warn" and not {"pauses", "ending", "camera-moves"} & set(long), long
+
+    # The moving preview has no sound yet: only the picture, the pauses and the ending are judged.
+    report, look = checks(moves, preview=True)
+    assert set(picture) <= set(look) and {"cuts_per_min", "pauses", "longest_pause"} <= set(look), look
+    assert not {"audio", "loudness_i", "loudness_lra", "true_peak", "colour_label", "captions", "wpm"} & set(look), look
+
+    # An older video keeps its rules, wherever the numbers come from. A written reason lets a miss of a new one pass.
+    episode = tmp / "Episode"
+    (episode / "01_formula").mkdir(parents=True)
+    table = episode / "01_formula/beat-table.md"
+    inside = episode / "final.mp4"
+    inside.write_bytes(stops.read_bytes())
+    table.write_text("Rules: old\n")
+    report, old = checks(inside)
+    assert report["rules"] == "old" and not set(picture) & set(old) and "camera_moving" in old, old
+    (episode / "words.json").write_text(words.read_text())
+    assert measure(stops, words=episode / "words.json")["rules"] == "old"   # a copy of the film elsewhere
+    assert set(picture) <= set(checks(inside, rules="new")[1])
+    table.write_text("Rules: new\n\n| Exception | Reason |\n| --- | --- |\n| stopped | Everyone holds their breath |\n")
+    excused = checks(inside)[1]
+    assert (excused["stopped"]["status"], excused["stopped"]["excused"]) == ("pass", "Everyone holds their breath")
+    assert excused["longest-stop"]["status"] == "fail" and "excused" not in excused["longest-stop"]
+    # The hold belongs in plan 08, as frames of the film or as a whole shot. Two frames of play. Any other hold would
+    # let a frozen film pass, so it is a miss. Without an episode there is no plan to look in, and a chapter gets notes.
+    assert checks(inside, hold=(2.0, 4.0))[1]["hold"]["status"] == "fail" and held["hold"]["status"] == "warn"
+    assert "hold" not in checks(inside, hold=(2.0, 4.0), rules="old")[1]
+    chapter = tmp / "Film/Film - Chapter 1"
+    (chapter / "01_formula").mkdir(parents=True)
+    (chapter / "01_formula/beat-table.md").write_text("Rules: new\n")
+    (chapter / "final.mp4").write_bytes(stops.read_bytes())
+    assert checks(chapter / "final.mp4", hold=(2.0, 4.0))[1]["hold"]["status"] == "warn"
+    (episode / "03_plans").mkdir()
+    for row, named in (("| S2 | 49-96 | he waits |", True), ("| S2 to its middle | 51-94 | he waits |", True),
+                       ("| S2 | 49-93 | he waits |", False), ("| S2 | all | he waits |", True),
+                       ("| S1 | all | he waits |", False), ("| - | - | - |", False)):
+        (episode / "03_plans/08_animation_continuity_plan.md").write_text(
+            "| Shot | Frames | Scene Block |\n| --- | --- | --- |\n| S1 | 1-48 | sea |\n| S2 | 49-192 | sea |\n\n"
+            f"| Still shot or hold | Frames | Why |\n| --- | --- | --- |\n{row}\n")
+        assert ("hold" not in checks(inside, hold=(2.0, 4.0))[1]) == named, row
+    (episode / "03_plans/08_animation_continuity_plan.md").write_text(
+        "| Shot | Frames | Scene Block |\n| --- | --- | --- |\n| S1 | 1-480 | sea |\n\n"
+        "| Still shot or hold | Frames | Why |\n| --- | --- | --- |\n| S1 | 124-243 | he waits |\n")
+    for hold, named in (((2.0, 4.0), True), ((2.1, 4.1), True), ((1.9, 4.0), False), ((2.0, 4.2), False)):
+        assert planned(hold, 60, episode) == named, hold   # 2.05 to 4.05 s, given with one decimal at 60 frames a second
+
+    cli = [sys.executable, "-B", str(SCRIPTS / "measure_short.py"), str(stops), "--words", str(words),
+           "--profile", "film"]
+    said = subprocess.run([*cli, "--preview", "--rules", "new", "--hold", "2.0-4.0"], capture_output=True, text=True)
+    shown = json.loads(said.stdout)
+    assert said.returncode == 1 and shown["rules"] == "new" and "end-moves" in {c["id"] for c in shown["checks"]}, said
+    assert shown["hold"] == [2.0, 4.0] and "rules_because" not in shown, shown
+    shown = json.loads(subprocess.run([*cli, "--preview"], capture_output=True, text=True).stdout)
+    assert shown["rules_because"] == "it is not inside an episode folder" and "hold" not in shown, shown
+    said = subprocess.run([*cli, "--hold", "4-2"], capture_output=True, text=True)
+    assert said.returncode == 2 and "--hold" in said.stderr
+    said = subprocess.run([*cli[:3], *cli[4:], "--hold", "nan-nan"], capture_output=True, text=True)
+    assert said.returncode == 2 and "--hold needs a video" in said.stderr, said
 print("measure_short tests passed")

@@ -1,4 +1,4 @@
-"""Blender 5.2 regression for surface_effects.py: impact rings, crack lines and the glide fan.
+"""Blender 5.2 regression for surface_effects.py: impact rings, crack lines, the glide fan and mirror water.
 
 blender -t 2 -b --factory-startup --python-exit-code 1 --python tests/test_surface_effects.py
 """
@@ -9,14 +9,18 @@ import sys
 from tempfile import TemporaryDirectory
 
 import bpy
+import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from fast_eevee_scene import TRIANGLE_BUDGET, configure_scene  # noqa: E402
+from build_world import water_material  # noqa: E402
+from fast_eevee_scene import configure_scene  # noqa: E402
 from surface_effects import (  # noqa: E402
     DARKEN_S, RING_DELAY, RING_PEAK, RING_STEP, WISP_GROW, WISP_PEAK, crack_lines, glide_fan, impact_rings,
+    mirror_water,
 )
+from targets import LIMITS  # noqa: E402
 
 SIZE = (270, 360)
 
@@ -58,7 +62,7 @@ def world_z(objs):
 def check_flat(objs, surface_z):
     low, high = world_z(objs)
     assert surface_z < low and high - surface_z <= .005, (surface_z, low, high)  # above the surface, a few mm
-    assert sum(triangles(o) for o in objs) < TRIANGLE_BUDGET // 500, [triangles(o) for o in objs]
+    assert sum(triangles(o) for o in objs) < 3_000, [triangles(o) for o in objs]
 
 
 def pixels(scene, name):
@@ -356,6 +360,110 @@ def test_looks():
         assert lit > 100, (look, lit)  # the rings, crack and fan all drew something
 
 
+def add(name, verts, faces, colours):
+    """A mesh whose faces take the colours in turn; returns its first material."""
+    obj = bpy.data.objects.new(name, bpy.data.meshes.new(name))
+    obj.data.from_pydata(verts, [], faces)
+    for colour in colours:
+        mat = bpy.data.materials.new(name)
+        mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*colour, 1)
+        obj.data.materials.append(mat)
+    for i, face in enumerate(obj.data.polygons):
+        face.material_index = i % len(colours)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj.data.materials[0]
+
+
+def test_mirror():
+    """A striped board stands on a wet film: the contrast of its reflection against its own, as in LIMITS['mirror']."""
+    scene, camera = fresh(24)
+    camera.data.type, camera.data.lens = "PERSP", 35
+    camera.location, camera.rotation_euler = (0, -5, 1.3), (math.radians(80), 0, 0)
+    levels = [i * .2 for i in range(6)]
+    add("Board", [(x, 0, z) for z in levels for x in (-1, 1)],
+        [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(5)], [(.02, .02, .02), (.8, .8, .8)])
+    film = add("Film", [(-9, -4, 0), (9, -4, 0), (9, 30, 0), (-9, 30, 0)], [(0, 1, 2, 3)], [(.2, .13, .08)])
+    scene.objects["Key"].rotation_euler = (math.radians(60), 0, 0)
+
+    def contrast(name):
+        configure_scene(scene, samples=8, shadow_key="Key", fps=24, resolution=SIZE)
+        luma = pixels(scene, name)
+
+        def spread(sign):
+            seen = [luma(*pixel(scene, camera, (0, 0, sign * z / 50))) for z in range(5, 41)]
+            mean = sum(seen) / len(seen)
+            return math.sqrt(sum((v - mean) ** 2 for v in seen) / len(seen))
+        return spread(-1) / spread(1), luma
+    least = LIMITS["mirror"][1]
+    mirror_water(film, 0, 0)
+    weak = contrast("mirror_0.png")[0]
+    mirror_water(film, ripple=0)
+    count = len(film.node_tree.nodes)
+    strong = contrast("mirror_8.png")[0]
+    print(f"mirror: {weak:.2f} from the water alone, {strong:.2f} with the mirror")
+    assert weak < least <= strong, (weak, strong)
+    mirror_water(film, ripple=.4)
+    assert len(film.node_tree.nodes) == count, "a second call only sets the numbers"
+    at(1)
+    first = contrast("ripple_1.png")[1]
+    at(30)
+    later = contrast("ripple_30.png")[1]
+    assert any(abs(first(x, y) - later(x, y)) > .05
+               for x in range(0, SIZE[0], 9) for y in range(9, SIZE[1] // 3, 9)), "the ripples move"
+    puddle = add("Puddle", [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)], [(.1, .1, .1)])
+    puddle.node_tree.links.new(puddle.node_tree.nodes.new("ShaderNodeTexNoise").outputs[0],
+                               puddle.node_tree.nodes["Principled BSDF"].inputs["Alpha"])
+    for wet, edge in ((puddle, "Water Edge"), (water_material("Pool"), None)):
+        mirror_water(wet)
+        last = next(n for n in wet.node_tree.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"].links[0].from_node
+        if edge:
+            assert last.name == edge, "the mirror ends at the puddle's edge"
+            last = last.inputs[2].links[0].from_node
+        assert last.inputs[0].links[0].from_node.name == "Mirror share" and wet["kreelux_water"]
+    for bad in (dict(strength=1.2), dict(ripple=-1), dict(strength=True)):
+        try:
+            mirror_water(film, **bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"mirror_water accepted {bad}")
+
+
+def test_edge():
+    """Wide water: EEVEE's own overscan lets the reflection reach the picture's edge, as in LIMITS['edge']."""
+    scene, camera = fresh(24)
+    camera.data.type, camera.data.lens = "PERSP", 30
+    camera.location, camera.rotation_euler = (0, -8, 2), (math.radians(86), 0, 0)
+    scene.objects["Key"].rotation_euler = (math.radians(50), 0, 0)
+    scene.world.color = (.1, .25, .8)
+    add("Town", [(-90, 26, -1), (90, 26, -1), (90, 26, 16), (-90, 26, 16)], [(0, 1, 2, 3)], [(.7, .3, .12)])
+    sea = add("Sea", [(-90, -8, 0), (90, -8, 0), (90, 26, 0), (-90, 26, 0)], [(0, 1, 2, 3)], [(.01, .06, .1)])
+    mirror_water(sea, .35, .3)
+    configure_scene(scene, samples=8, shadow_key="Key", fps=24, resolution=SIZE)
+
+    def step(name):  # the outer 1.5% of the width against the water 5 to 8% in, L*a*b*, the worse side
+        scene.render.filepath = str(Path(TMP) / name)
+        scene.render.use_overwrite = True
+        bpy.ops.render.render(write_still=True)
+        image = bpy.data.images.load(scene.render.filepath)
+        image.colorspace_settings.name = "Non-Color"
+        width, height = image.size
+        rows = np.array(image.pixels).reshape(height, width, 4)[round(.2 * height):round(.4 * height), :, :3]
+        light = np.where(rows > .04045, ((rows + .055) / 1.055) ** 2.4, rows / 12.92)
+        to_xyz = np.array(((.4124, .2126, .0193), (.3576, .7152, .1192), (.1805, .0722, .9505)))
+        x, y, z = np.moveaxis(light @ to_xyz, -1, 0)
+        x, y, z = (np.where(v > .008856, np.cbrt(v), 7.787 * v + 16 / 116) for v in (x / .9505, y, z / 1.089))
+        lab = np.stack((116 * y - 16, 500 * (x - y), 200 * (y - z)), -1)
+
+        def strip(a, b):
+            return lab[:, round(a * width):round(b * width)].reshape(-1, 3).mean(0)
+        return max(np.linalg.norm(strip(0, .015) - strip(.05, .08)), np.linalg.norm(strip(.985, 1) - strip(.92, .95)))
+    bare = step("edge_0.png")
+    scene.eevee.use_overscan, scene.eevee.overscan_size = True, 5
+    wide = step("edge_5.png")
+    print(f"edge: {bare:.1f} steps as it is, {wide:.1f} with 5% overscan")
+    assert wide <= LIMITS["edge"][2] < bare, (bare, wide)
+
+
 def main():
     global TMP
     with TemporaryDirectory() as TMP:
@@ -364,7 +472,9 @@ def main():
         test_crack_render()
         test_fan()
         test_looks()
-    print("PASS: rings, cracks, glide fan at 24/30/60 fps, flat and cheap, fast and reference looks")
+        test_mirror()
+        test_edge()
+    print("PASS: rings, cracks, glide fan at 24/30/60 fps, flat and cheap, fast and reference looks; mirror and edge")
 
 
 TMP = None

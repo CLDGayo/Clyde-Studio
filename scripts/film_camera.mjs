@@ -80,13 +80,16 @@ export function place(camera,view){
 // behind, or 'none: why'. key: direction the main light travels. line: the two people talking, as points, in the same order all
 // through the scene. again: true for a setup used before. rooms: {place:[[low x,y,z],[high x,y,z]]}, one box per place, outdoors
 // too. solids: {place:[box,...]}, furniture and people the camera must not pass through. long: true for a long-form film.
-export function checkPlan(rows,{fps=24,rooms={},solids={},long=false}={}){
+// rules: 'new' for a video that follows references/targets.md: the picture never stops, so a still shot says why in `still`,
+// a moving shot over 2 s says in `also` what else moves. In a long-form film these come back as `notes`, not as problems.
+export function checkPlan(rows,{fps=24,rooms={},solids={},long=false,rules='old'}={}){
+  if(!['old','new'].includes(rules))throw Error("rules is 'old' or 'new'");
   if(!rows.length)throw Error('The plan has no shots');
   for(const r of rows)if(!r.view?.eye||!(r.end>=r.start)||r.move&&!r.to?.eye)
     throw Error(`${r.id} needs start, end and a view from shot(), and a move also needs "to", the view it ends on`);
-  const bad=[],say=(r,t)=>bad.push(`${r.id}: ${t}`),time=rows.map(r=>(r.end-r.start+1)/fps),sorted=[...time].sort((a,b)=>a-b),n=rows.length;
+  const fresh=rules==='new',bad=[],notes=[],miss=long?notes:bad,say=(r,t)=>bad.push(`${r.id}: ${t}`),time=rows.map(r=>(r.end-r.start+1)/fps),sorted=[...time].sort((a,b)=>a-b),n=rows.length;
   const median=n%2?sorted[n>>1]:(sorted[n/2-1]+sorted[n/2])/2,still=rows.filter(r=>!r.move).length/n,sideOf=new Map();
-  const inside=(e,[a,b])=>e.every((x,k)=>x>=Math.min(a[k],b[k])&&x<=Math.max(a[k],b[k])),wide=v=>len(sub(v.on,v.eye))*half(v),[quick,slow]=long?[3,9]:[1.7,3.4];
+  const inside=(e,[a,b])=>e.every((x,k)=>x>=Math.min(a[k],b[k])&&x<=Math.max(a[k],b[k])),wide=v=>len(sub(v.on,v.eye))*half(v),[quick,slow]=long?[3,9]:fresh?[1.4,3.2]:[1.7,3.4],rate=(n-1)/time.reduce((s,t)=>s+t,0)*60;
   for(const k in solids)if(!rows.some(r=>r.place===k))bad.push('solids names a place no shot uses: '+k);
   rows.forEach((r,i)=>{
     const p=rows[i-1],v=r.view,look=unit(sub(v.aim,v.eye)),room=rooms[r.place];let path=[v.eye];
@@ -98,6 +101,8 @@ export function checkPlan(rows,{fps=24,rooms={},solids={},long=false}={}){
     if((solids[r.place]??[]).some(box=>path.some(e=>inside(e,box))))say(r,'the camera is inside furniture or a person');
     if(!r.near||!r.far||!r.key)say(r,'name what is near the lens, what is behind and which way the main light travels');
     if(r.key&&dot(unit(r.key),look)>Math.cos(30*RAD))say(r,'the main light comes from the camera, so the face goes flat. Film from the other side');
+    if(fresh&&!r.move&&!r.still)miss.push(`${r.id}: stands still without a reason. Give it a move, or say why in still: '...'`);
+    if(fresh&&r.move&&time[i]>2&&!r.also)miss.push(`${r.id}: lasts ${time[i].toFixed(1)} s with one move. Say in also: '...' what else moves, and start it before the first move ends`);
     if(p&&p.place===r.place&&!r.again){   // compare with where the last shot ended, by the real width of the picture
       const q=p.move?p.to:p.view,grow=Math.max(wide(v),wide(q))/Math.min(wide(v),wide(q));
       const turn=Math.acos(Math.min(1,dot(look,unit(sub(q.aim,q.eye)))))/RAD;
@@ -112,9 +117,12 @@ export function checkPlan(rows,{fps=24,rooms={},solids={},long=false}={}){
     }
   });
   if(n>=8){   // too few shots say nothing about pace
-    if(still<.2||still>.6)bad.push(`${Math.round(still*100)}% of the shots are still. The film style keeps about a third still, 20-60%`);
+    if(fresh){
+      if(still>.1)miss.push(`${+(still*100).toFixed(1)}% of the shots are still. At most 10% may be, each with a reason`);
+      if(rate>36)miss.push(`${+rate.toFixed(1)} cuts a minute. At most 36`);
+    }else if(still<.2||still>.6)bad.push(`${Math.round(still*100)}% of the shots are still. The film style keeps about a third still, 20-60%`);
     if(median<quick||median>slow)bad.push(`The middle shot is ${median.toFixed(1)} s long. Aim between ${quick} and ${slow} s`);
     if(sorted[n-1]<2*median)bad.push('Every shot is about as long as the next. Mix quick ones with some long ones');
   }
-  return {problems:bad,shots:n,still:+still.toFixed(2),median:+median.toFixed(2),longest:+sorted[n-1].toFixed(2),cutsPerMinute:+((n-1)/time.reduce((s,t)=>s+t,0)*60).toFixed(1)};
+  return {problems:bad,shots:n,still:+still.toFixed(2),median:+median.toFixed(2),longest:+sorted[n-1].toFixed(2),cutsPerMinute:+rate.toFixed(1),...(fresh&&{notes})};
 }

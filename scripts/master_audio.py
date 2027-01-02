@@ -5,7 +5,7 @@
 """Mix narration over a bed and an SFX stem, then master it to the reference loudness.
 
     uv run "$HOME/.codex/skills/kreelux/scripts/master_audio.py" --voice 03_audio/take.wav \
-      [--music 03_audio/music.json | --bed 03_audio/bed.wav] [--sfx 03_audio/sfx.wav] \
+      [--music 03_audio/music.json | --bed 03_audio/bed.wav] [--room 03_audio/room.json] [--sfx 03_audio/sfx.wav] \
       [--words 03_audio/take-words.json] \
       --output 05_output/master.wav [--bed-under 8] [--bed-dip 95-106:6 ...] \
       [--target-lufs -10.5] [--true-peak -1.0] [--video 05_output/final.mp4]
@@ -13,6 +13,14 @@
 New episodes use --music, the scene-by-scene plan in references/scene-music.md. Its cues
 are already levelled and run to the film's end, so --bed-under and --bed-dip do not apply.
 --bed is for an approved existing mix or a recreation.
+
+--room adds the sound of each place, from the first frame to the last, also where the music
+stops. scene_music.py shows its plan. The "hole" of the music plan is the one moment without it.
+Give --video too, so that it reaches the video's last frame. Without it the room ends with the mix.
+
+A new video fails when a second stands empty under the voice, unless its episode gives a reason
+(references/targets.md). How far the music rises at the "swell" of its plan is a note. The first line
+says when a video counts as new, and why.
 
 --video also puts the finished mix on a copy of that video, beside --output with the ending
 .mp4. The picture is copied bit for bit, so new music never needs a render.
@@ -30,6 +38,7 @@ exceeds the limit.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -39,6 +48,8 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+
+from targets import STORY, is_new, lines, why
 
 SR = 48000
 RAMP_S = 0.25
@@ -50,8 +61,9 @@ TP_PRINT_DB = 0.05  # ebur128 prints 0.1 dB steps, so a printed -1.0 may really 
 GATE_BLOCK_S, GATE_FLOOR_DB, GATE_RANGE_DB = 0.05, -50.0, 30.0
 
 
-def load(path):
-    pcm = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "2",
+def load(path, filters: str | None = None):
+    pcm = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a:0",
+                          *(["-af", filters] if filters else []), "-ac", "2",
                           "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     if not pcm:
         raise ValueError(f"No audio samples in {path}.")
@@ -145,24 +157,53 @@ def limit_to(src, gain_db, true_peak, dst, *, headroom=AAC_MARGIN_DB):
     return ebur128(dst)
 
 
-def master(voice, output, *, bed=None, music=None, sfx=None, words=None, bed_under=8.0, dips=(), target_lufs=-10.5,
-           true_peak=-1.0):
+def master(voice, output, *, bed=None, music=None, room=None, sfx=None, words=None, bed_under=8.0, dips=(),
+           target_lufs=-10.5, true_peak=-1.0, film=None):
+    """`film` is the length in seconds of the video that gets the mix. The room sound fills it."""
     output = Path(output)
     report_path = Path(f"{output}.master.json")
     for p in (output, report_path):
         if p.exists():
             raise FileExistsError(f"{p} already exists. Choose a fresh output path.")
     rows = json.loads(Path(words).read_text()) if words else None
+    from scene_music import build, empty, judged, level, rise, room_sound  # it imports this module
     voice_pcm, sfx_pcm, bed_pcm, cues = load(voice), load(sfx) if sfx else None, load(bed) if bed else None, None
+    plan = json.loads(Path(music).read_text()) if music else {}
+    hole = plan.get("hole")
+    n = max(len(voice_pcm), len(sfx_pcm) if sfx else 0)
     if music:
-        from scene_music import build  # it imports this module
-        bed_pcm, cues = build(music, voice_pcm, rows, max(len(voice_pcm), len(sfx_pcm) if sfx else 0))
-        voice_pcm = np.pad(voice_pcm, ((0, len(bed_pcm) - len(voice_pcm)), (0, 0)))  # music runs to the film's end
-        bed_under, dips = None, ()
+        bed_pcm, cues = build(music, voice_pcm, rows, n)
+        n = len(bed_pcm)
+    if film and music and plan["end"] < film - 0.05:
+        raise ValueError(f"The music plan's 'end' ({plan['end']:g} s) comes before the video's end ({film:.2f} s), "
+                         "so the rest would be silent. Set 'end' to the video's length.")
+    if film and room:
+        n = max(n, round(film * SR))
+    if room:
+        songs = {(Path(music).parent / str(s.get("file"))).resolve() for s in plan.get("songs", {}).values()}
+        air, places = room_sound(room, voice_pcm, rows, n, songs)
+        if bed_pcm is not None:
+            air[:len(bed_pcm)] += bed_pcm
+        bed_pcm = air
+    if music or room:
+        voice_pcm = np.pad(voice_pcm, ((0, n - len(voice_pcm)), (0, 0)))  # both run to the film's end
+        bed_under, dips = None, [(*hole, 200.0)] if hole else ()
     mixed, info = mix(voice_pcm, bed_pcm, sfx_pcm, words=rows, bed_under=bed_under,
                       dips=[parse_dip(d) if isinstance(d, str) else d for d in dips])
     if music:
         info["music"] = cues
+    if room:
+        info["room"] = places
+    checks = []
+    if is_new(music or voice):
+        under = mixed.copy()
+        under[:len(voice_pcm)] -= voice_pcm
+        curve = level(under)
+        gaps = empty(curve, db(voice_pcm[speech_mask(voice_pcm, rows)]), hole)
+        found = {"sound-empty": round(sum(z - a for a, z in gaps), 2)}
+        if music:
+            found["swell"] = rise(curve, plan["swell"]["at"]) if plan.get("swell") else None
+        checks = judged(music or voice, n / SR, found)
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "mix.wav"
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
@@ -208,24 +249,32 @@ def master(voice, output, *, bed=None, music=None, sfx=None, words=None, bed_und
         shutil.copyfile(Path(tmp) / f"pass{best}.wav", output)
     result = ebur128(output)
     ok = (abs(result["lufs_i"] - target_lufs) <= TOLERANCE_LU
-          and result["true_peak_dbtp"] <= peak_limit and aac["true_peak_dbtp"] <= peak_limit)
+          and result["true_peak_dbtp"] <= peak_limit and aac["true_peak_dbtp"] <= peak_limit
+          and all(c["status"] != "miss" for c in checks))
     report = {"tool": "kreelux.master_audio", "version": 1, "output": str(output),
               "inputs": {"voice": str(voice), "bed": str(bed) if bed else None, "sfx": str(sfx) if sfx else None,
                          "music": str(music) if music else None, "words": str(words) if words else None},
               "mix": info, "target": {"lufs_i": target_lufs, "true_peak_dbtp": true_peak},
               "pre_master": pre, "passes": passes, "result": result, "aac_192k": aac,
               "status": "pass" if ok else "fail"}
+    if room:
+        report["inputs"]["room"] = str(room)
+    if checks:
+        report["checks"], report["empty"] = checks, gaps
+    report["sha256"] = hashlib.sha256(output.read_bytes()).hexdigest()   # three_film.py takes no other file by this name
     report_path.write_text(json.dumps(report, indent=1) + "\n")
     return report
 
 
+def seconds(path: Path, stream: str) -> float:
+    """How long the first video or sound stream of a file runs."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=duration",
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout
+    return float(out.split()[0])
+
+
 def put_on(video, sound, output):
     """Put a mastered sound on a copy of a video. Refuse it unless the picture is bit-for-bit the same."""
-    def seconds(path, stream):
-        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=duration",
-                              "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout
-        return float(out.split()[0])
-
     def picture(path):
         return subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:v:0", "-c", "copy",
                                "-f", "md5", "-"], capture_output=True, text=True, check=True).stdout
@@ -245,6 +294,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--voice", type=Path, required=True)
     parser.add_argument("--music", type=Path, help="scene music plan; replaces --bed")
+    parser.add_argument("--room", type=Path, help="recorded sounds of the places; goes with --music or alone")
     parser.add_argument("--bed", type=Path, help="an approved existing mix or a recreation only")
     parser.add_argument("--sfx", type=Path)
     parser.add_argument("--words", type=Path, help="aligner JSON rows with start and end (speech windows)")
@@ -259,6 +309,8 @@ def main():
         parser.error("--bed-dip needs --bed.")
     if args.music and (args.bed or not args.words):
         parser.error("--music replaces --bed and needs --words.")
+    if args.room and args.bed:
+        parser.error("--room goes with --music, not with --bed.")
     copy = args.output.with_suffix(".mp4")
     if args.video and args.output.suffix != ".wav":
         parser.error("--output must end in .wav; the video is saved beside it as .mp4.")
@@ -271,9 +323,22 @@ def main():
         dips = [parse_dip(d) for d in args.bed_dip]
     except ValueError as exc:
         parser.error(str(exc))
+    rules, reason = why(args.music or args.voice)
+    if rules == "new":  # a fresh copy of an old film counts as new, and its approved sound would change
+        print(f"Rules for new videos, because {reason}. If this is an older one, first write the line "
+              f"\"Rules: old\" in its {STORY}.", file=sys.stderr)
     try:
-        report = master(args.voice, args.output, bed=args.bed, music=args.music, sfx=args.sfx, words=args.words,
-                        bed_under=args.bed_under, dips=dips, target_lufs=args.target_lufs, true_peak=args.true_peak)
+        report = master(args.voice, args.output, bed=args.bed, music=args.music, room=args.room, sfx=args.sfx,
+                        words=args.words, bed_under=args.bed_under, dips=dips, target_lufs=args.target_lufs,
+                        true_peak=args.true_peak,
+                        film=seconds(args.video, "v:0") if args.video and (args.room or rules == "new") else None)
+        if args.room and not args.video:
+            print(f"The room sound runs to {report['mix']['seconds']:g} s, the end of this mix. A longer video would "
+                  "be silent after it, so give --video.", file=sys.stderr)
+        if report.get("checks"):
+            print(lines(report["checks"]), file=sys.stderr)
+            if report["empty"]:
+                print("Empty at " + ", ".join(f"{a:g}-{z:g}" for a, z in report["empty"]) + " s.", file=sys.stderr)
         if args.video and report["status"] != "pass":
             print("No video was saved, because the sound failed its check.", file=sys.stderr)
         elif args.video:

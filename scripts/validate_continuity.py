@@ -7,6 +7,7 @@ import re
 import sys
 from pathlib import Path
 
+import targets
 from production_blueprints import PLAN_NAMES, STORY_PLAN, TABLE_DIVIDER, _visible_markdown, inspect_blueprints
 
 
@@ -123,17 +124,41 @@ def check_continuity(folder, reviewed, first_frame):
         raise ValueError(f"Step 8 omits shot {missing_shot}.")
 
 
+def check_counts(folder: Path, reviewed: dict, script: Path, words: Path, hero: str) -> None:
+    """Count a new video's plans. A missed number without a written reason blocks them, but never a long film."""
+    from plan_counts import count  # it needs _frames from this file
+
+    home = targets.episode(folder)
+    if home is None or not targets.is_new(home):
+        return
+    seconds = reviewed["frame_count"] / reviewed["fps"]
+    try:
+        found, said = count(home, script.read_text(encoding="utf-8-sig"), json.loads(words.read_text(encoding="utf-8-sig")),
+                            seconds, hero, folder, reviewed["fps"])
+    except ValueError as error:
+        if not targets.is_long(home, seconds):
+            raise
+        print(f"Not counted: {error}", file=sys.stderr)
+        return
+    text = "\n".join([targets.lines(found), *said])
+    if any(row["status"] == "miss" for row in found):
+        raise ValueError(f"a number is missed.\n{text}")
+    print(text, file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("plans-dir", "script", "audio", "words"):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--fps", required=True)
     parser.add_argument("--first-frame", type=int, default=1)
+    parser.add_argument("--hero", default="Clyde", help="the hero's name in the Acts column of the cue list")
     args = parser.parse_args()
     try:
         folder = args.plans_dir.expanduser().resolve()
         reviewed = inspect_blueprints(folder, args.script, args.audio, args.words, args.fps)
         check_continuity(folder, reviewed, args.first_frame)
+        check_counts(folder, reviewed, args.script, args.words, args.hero)
         print(json.dumps(reviewed, ensure_ascii=False, indent=2))
         if "story_plan" not in reviewed:
             print(f"Note: no {STORY_PLAN!r} in {folder}. A new video needs it before approval.", file=sys.stderr)
